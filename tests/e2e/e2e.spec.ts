@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures';
 import { HomePage } from '../pageObjects/HomePage';
 import { CartPage } from '../pageObjects/CartPage';
+import { meta } from '../support/testMeta';
 
 // 1.3 FIXED
 // Root causes:
@@ -17,19 +18,36 @@ import { CartPage } from '../pageObjects/CartPage';
 //    snapshotting elements with `.all()` and asserting on stale values.
 //  - expandCategory() waits for the collapse animation to finish before asserting.
 //  - Selectors live in a page object exposing Locators, with relative navigation via baseURL.
-test('Mens category has the expected clothing categories', async ({ page }) => {
+test('Mens category has the expected clothing categories', meta({
+  id: 'TC-UI-01',
+  requirement: '1.3',
+  module: 'Home page › Category sidebar',
+  layer: 'ui',
+  categories: ['positive', 'functional'],
+  priority: 'Medium',
+  preconditions: 'Site is reachable; third-party ad hosts are blocked (tests/fixtures.ts)',
+  testData: 'Category: Men',
+  expected: 'After expanding "Men", exactly the sub-categories TShirts and Jeans are listed, in that order, and are visible',
+}), async ({ page }) => {
   const homePage = new HomePage(page);
-  await homePage.goto();
 
-  await homePage.expandCategory('Men');
+  await test.step('Open the home page', async () => {
+    await homePage.goto();
+  });
 
-  const menSubCategories = homePage.subCategoryLinks('Men');
-  // Exact, ordered match on the rendered text the user sees; case-insensitive because the
-  // site renders labels in upper case via CSS while the requirement lists "TShirts".
-  await expect(menSubCategories).toHaveText(['TShirts', 'Jeans'], { ignoreCase: true, useInnerText: true });
-  for (const subCategory of await menSubCategories.all()) {
-    await expect(subCategory).toBeVisible();
-  }
+  await test.step('Expand the Men category', async () => {
+    await homePage.expandCategory('Men');
+  });
+
+  await test.step('Men sub-categories are TShirts and Jeans, and visible', async () => {
+    const menSubCategories = homePage.subCategoryLinks('Men');
+    // Exact, ordered match on the rendered text the user sees; case-insensitive because the
+    // site renders labels in upper case via CSS while the requirement lists "TShirts".
+    await expect(menSubCategories).toHaveText(['TShirts', 'Jeans'], { ignoreCase: true, useInnerText: true });
+    for (const subCategory of await menSubCategories.all()) {
+      await expect(subCategory).toBeVisible();
+    }
+  });
 });
 
 // 1.4 IMPLEMENTED
@@ -37,7 +55,17 @@ test('Mens category has the expected clothing categories', async ({ page }) => {
 // the correct name, price and quantity - a confirmation modal alone is not proof.
 // Each test gets a fresh browser context (new session), so the cart starts empty and the
 // test is independent of other tests and safe to run in parallel.
-test('A user can successfully add an item to their cart', async ({ page }) => {
+test('A user can successfully add an item to their cart', meta({
+  id: 'TC-UI-02',
+  requirement: '1.4',
+  module: 'Home page → Cart',
+  layer: 'ui',
+  categories: ['positive', 'functional', 'integration'],
+  priority: 'Critical',
+  preconditions: 'Site is reachable; fresh browser session (empty cart); third-party ad hosts are blocked',
+  testData: 'Product: "Blue Top" (price read from the product listing at runtime)',
+  expected: 'Confirmation modal shows "Added!"; cart has exactly 1 row with the product name, the listed price, quantity 1 and a matching total; item persists after reloading the cart',
+}), async ({ page }) => {
   const productName = 'Blue Top';
   const homePage = new HomePage(page);
   const cartPage = new CartPage(page);

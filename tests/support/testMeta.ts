@@ -1,0 +1,58 @@
+import type { TestDetails } from "@playwright/test";
+
+/**
+ * Traceability metadata for a test, written onto the test using Playwright's built-in
+ * `tag` and `annotation` details (no custom runtime, no effect on test behaviour).
+ *
+ * - Tags allow filtering at run time, e.g. `npx playwright test --grep @api` or `--grep @critical`.
+ * - Annotations carry the traceability fields that the dashboard reporter
+ *   (reporters/dashboard/dashboard-reporter.ts) reads to build the traceability matrix.
+ */
+
+export type Layer = "api" | "ui";
+
+/** Classification taxonomy. Keep in sync with CATEGORY_TAXONOMY in the dashboard reporter. */
+export type Category =
+    | "positive"
+    | "negative"
+    | "boundary"
+    | "edge"
+    | "functional"
+    | "regression"
+    | "smoke"
+    | "integration"
+    | "data-validation"
+    | "error-handling"
+    | "security";
+
+export type Priority = "Critical" | "High" | "Medium" | "Low";
+
+export interface TestMeta {
+    /** Unique, stable test case ID, e.g. "TC-API-01". */
+    id: string;
+    /** Requirement ID from REQUIREMENTS.md, e.g. "1.1". */
+    requirement: string;
+    /** Feature / module under test. */
+    module: string;
+    layer: Layer;
+    categories: Category[];
+    priority: Priority;
+    preconditions: string;
+    testData: string;
+    expected: string;
+}
+
+export function meta(m: TestMeta): TestDetails {
+    return {
+        tag: [`@${m.layer}`, ...m.categories.map(c => `@${c}`), `@${m.priority.toLowerCase()}`],
+        annotation: [
+            { type: "test-id", description: m.id },
+            { type: "requirement", description: m.requirement },
+            { type: "module", description: m.module },
+            { type: "priority", description: m.priority },
+            { type: "preconditions", description: m.preconditions },
+            { type: "test-data", description: m.testData },
+            { type: "expected", description: m.expected },
+        ],
+    };
+}

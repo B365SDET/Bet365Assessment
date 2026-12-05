@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Execution Dashboard</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --surface: #ffffff; --surface-2: #f0f2f5; --border: #e2e5ea;
+    --text: #1b1f24; --muted: #5e6672; --accent: #2f5bd3;
+    --pass: #1f8a4c; --pass-bg: #e3f4ea; --fail: #c8322b; --fail-bg: #fbe6e4;
+    --flaky: #b26b00; --flaky-bg: #fdf0d9; --skip: #6b7280; --skip-bg: #eceef1;
+    --gap: #b26b00; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --surface: #171b21; --surface-2: #1e232b; --border: #2a313b;
+      --text: #e6e9ee; --muted: #9aa3af; --accent: #7aa2ff;
+      --pass: #4cc38a; --pass-bg: #15301f; --fail: #ff7a70; --fail-bg: #3a1a18;
+      --flaky: #f0b44c; --flaky-bg: #3a2c12; --skip: #9aa3af; --skip-bg: #252b33;
+      --gap: #f0b44c; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  a { color: var(--accent); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; box-shadow: var(--shadow); }
+  section { margin-top: 20px; }
+
+  header.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+  .meta-line { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; font-size: 13px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill.passed, .pill.passing { background: var(--pass-bg); color: var(--pass); }
+  .pill.failed, .pill.failing { background: var(--fail-bg); color: var(--fail); }
+  .pill.flaky { background: var(--flaky-bg); color: var(--flaky); }
+  .pill.skipped, .pill.not-run, .pill.not-covered, .pill.partially-executed, .pill.interrupted, .pill.timedout { background: var(--skip-bg); color: var(--skip); }
+  .pill.big { font-size: 14px; padding: 6px 14px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; margin: 2px 4px 2px 0; }
+  .prio-Critical { color: var(--fail); font-weight: 600; } .prio-High { color: var(--flaky); font-weight: 600; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .value { font-size: 28px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 12px; color: var(--muted); }
+  .kpi.pass .value { color: var(--pass); } .kpi.fail .value { color: var(--fail); } .kpi.flaky .value { color: var(--flaky); }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .donut-wrap { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .legend div { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .bar-row { display: grid; grid-template-columns: minmax(90px, 32%) 1fr 64px; gap: 10px; align-items: center; margin: 6px 0; font-size: 13px; }
+  .bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+  .bar-row .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .bar-row.zero .name { color: var(--gap); }
+  .bar-row.zero .num { color: var(--gap); font-weight: 600; }
+
+  .insights li { margin: 6px 0; }
+  .insights .sev { font-weight: 700; font-size: 11px; text-transform: uppercase; margin-right: 6px; }
+  .sev.high { color: var(--fail); } .sev.medium { color: var(--flaky); } .sev.info { color: var(--accent); } .sev.ok { color: var(--pass); }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+  td.req-text { white-space: pre-line; color: var(--muted); max-width: 520px; min-width: 200px; }
+  td .mono, td .pill { white-space: nowrap; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  input[type=search], select { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  input[type=search] { min-width: 220px; flex: 1; max-width: 360px; }
+
+  details.test { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 8px; box-shadow: var(--shadow); }
+  details.test > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: grid; grid-template-columns: 84px 92px 1fr auto; gap: 12px; align-items: center; }
+  details.test > summary::-webkit-details-marker { display: none; }
+  details.test[open] > summary { border-bottom: 1px solid var(--border); }
+  details.test .body { padding: 14px; display: grid; gap: 16px; }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 6px 14px; font-size: 13px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; }
+  .steps li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
+  .steps ol { margin: 0; padding-left: 18px; }
+  .steps .failed { color: var(--fail); font-weight: 600; }
+  pre { margin: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow: auto; max-height: 360px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+  pre.error { border-color: var(--fail); color: var(--fail); }
+  .evidence img { max-width: 100%; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; display: block; }
+  .evidence figure { margin: 0 0 12px; }
+  .evidence figcaption { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .empty { padding: 24px; text-align: center; color: var(--muted); }
+  footer { margin-top: 32px; font-size: 12px; color: var(--muted); text-align: center; }
+
+  @media (max-width: 720px) {
+    details.test > summary { grid-template-columns: 1fr auto; }
+    details.test > summary .sum-id, details.test > summary .sum-req { display: none; }
+    .kv { grid-template-columns: 1fr; } .kv dt { margin-top: 6px; }
+    .bar-row { grid-template-columns: 38% 1fr 52px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="empty">Loading report…</div></div>
+
+<script id="report-data" type="application/json">/*__REPORT_DATA__*/null</script>
+<script>
+(function () {
+  const DATA = JSON.parse(document.getElementById('report-data').textContent);
+  const app = document.getElementById('app');
+  if (!DATA) { app.innerHTML = '<div class="empty">No report data was embedded.</div>'; return; }
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cls = s => String(s).toLowerCase().replace(/[^a-z]+/g, '-');
+  const fmtMs = ms => ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1)} s`;
+  const pct = (a, b) => b ? Math.round((a / b) * 1000) / 10 : 0;
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const statusColor = { 'passed': '--pass', 'failed': '--fail', 'flaky': '--flaky', 'skipped': '--skip', 'not run': '--skip' };
+
+  const tests = DATA.tests;
+  const count = st => tests.filter(t => t.status === st).length;
+  const totals = { total: tests.length, passed: count('passed'), failed: count('failed'), flaky: count('flaky'), skipped: count('skipped'), notRun: count('not run') };
+  const executed = totals.passed + totals.failed + totals.flaky;
+  const reqs = DATA.requirements;
+  const reqCovered = reqs.filter(r => r.coverage !== 'not covered').length;
+  const reqPassing = reqs.filter(r => r.coverage === 'passing').length;
+  const runStatus = DATA.run.status === 'passed' ? 'passed' : DATA.run.status;
+  const env = DATA.environment;
+
+  // ---------- Header + KPIs ----------
+  const header = `
+    <header class="top">
+      <div>
+        <h1>${esc(DATA.title)}</h1>
+        <div class="meta-line muted">
+          <span>${esc(new Date(DATA.run.startTime).toLocaleString())}</span>
+          <span>Duration ${fmtMs(DATA.run.durationMs)}</span>
+          ${env.branch ? `<span class="mono">${esc(env.branch)}@${esc(env.commit)}${env.uncommittedChanges ? ' (uncommitted changes)' : ''}</span>` : ''}
+          <span>${esc(env.projects.join(', '))}</span>
+        </div>
+      </div>
+      <span class="pill big ${cls(runStatus)}">Run ${esc(runStatus.toUpperCase())}</span>
+    </header>`;
+
+  const kpi = (label, value, sub, extra = '') => `<div class="card kpi ${extra}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+  const kpis = `
+    <section class="kpis">
+      ${kpi('Total tests', totals.total, `${executed} executed`)}
+      ${kpi('Passed', totals.passed, `${pct(totals.passed, totals.total)}% of total`, 'pass')}
+      ${kpi('Failed', totals.failed, totals.failed ? 'needs attention' : 'no failures', 'fail')}
+      ${kpi('Flaky', totals.flaky, 'passed only on retry', 'flaky')}
+      ${kpi('Skipped', totals.skipped + totals.notRun, totals.notRun ? `${totals.notRun} not run` : 'not executed')}
+      ${kpi('Pass rate', `${pct(totals.passed, executed)}%`, 'of executed tests', totals.failed ? 'fail' : 'pass')}
+      ${kpi('Requirements', `${reqPassing}/${reqs.length}`, `passing · ${reqCovered}/${reqs.length} covered`)}
+    </section>`;
+
+  // ---------- Charts ----------
+  function donut() {
+    const parts = ['passed', 'failed', 'flaky', 'skipped', 'not run'].map(s => ({ s, n: count(s) })).filter(p => p.n);
+    const r = 52, c = 2 * Math.PI * r; let offset = 0;
+    const arcs = parts.map(p => {
+      const len = (p.n / totals.total) * c;
+      const el = `<circle r="${r}" cx="70" cy="70" fill="none" stroke="${css(statusColor[p.s])}" stroke-width="18"
+        stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 70 70)"><title>${p.s}: ${p.n}</title></circle>`;
+      offset += len; return el;
+    }).join('');
+    return `<div class="donut-wrap">
+      <svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Test status distribution">
+        <circle r="${r}" cx="70" cy="70" fill="none" stroke="${css('--surface-2')}" stroke-width="18"/>${arcs}
+        <text x="70" y="66" text-anchor="middle" font-size="22" font-weight="700" fill="${css('--text')}">${pct(totals.passed, executed)}%</text>
+        <text x="70" y="86" text-anchor="middle" font-size="11" fill="${css('--muted')}">pass rate</text>
+      </svg>
+      <div class="legend">${['passed', 'failed', 'flaky', 'skipped', 'not run'].map(s =>
+        `<div><span class="sw" style="background:${css(statusColor[s])}"></span>${s[0].toUpperCase() + s.slice(1)} <b>${count(s)}</b></div>`).join('')}</div>
+    </div>`;
+  }
+
+  function bars(rows, { max, fmt = n => n, color } = {}) {
+    const m = max ?? Math.max(1, ...rows.map(r => r.value));
+    return rows.map(r => `<div class="bar-row ${r.value === 0 ? 'zero' : ''}" title="${esc(r.title ?? r.label)}">
+      <span class="name">${esc(r.label)}</span>
+      <span class="bar"><span style="width:${(r.value / m) * 100}%;background:${r.color ?? color ?? css('--accent')}"></span></span>
+      <span class="num">${r.value === 0 && r.zeroText ? r.zeroText : fmt(r.value)}</span></div>`).join('');
+  }
+
+  const tagCount = tag => tests.filter(t => t.tags.includes(tag)).length;
+  const layerRows = [{ label: 'API', value: tagCount('api') }, { label: 'UI / E2E', value: tagCount('ui') }];
+  const prioRows = ['Critical', 'High', 'Medium', 'Low'].map(p => ({ label: p, value: tests.filter(t => t.priority === p).length }));
+  const categoryRows = DATA.categoryTaxonomy.map(c => ({ label: c, value: tagCount(c), zeroText: 'gap' }));
+  const durationRows = [...tests].sort((a, b) => b.durationMs - a.durationMs)
+    .map(t => ({ label: t.id ?? t.title, title: t.title, value: t.durationMs, color: css(statusColor[t.status]) }));
+
+  const charts = `
+    <section class="grid-2">
+      <div class="card"><h2>Execution status</h2>${donut()}</div>
+      <div class="card"><h2>Test layer &amp; priority</h2>${bars(layerRows)}<div style="height:10px"></div>${bars(prioRows)}</div>
+      <div class="card"><h2>Coverage by test category</h2>${bars(categoryRows)}
+        <div class="sub muted" style="margin-top:8px;font-size:12px">Categories with no tests are flagged as gaps. A test can belong to several categories.</div></div>
+      <div class="card"><h2>Duration per test</h2>${bars(durationRows, { fmt: fmtMs })}
+        <div class="sub muted" style="margin-top:8px;font-size:12px">Bar colour shows the test's status.</div></div>
+    </section>`;
+
+  // ---------- Insights (derived from the data) ----------
+  const insights = [];
+  tests.filter(t => t.status === 'failed').forEach(t => insights.push(['high', `${t.id ?? t.title} failed${t.requirement ? ` (requirement ${t.requirement})` : ''}: ${t.actual}`]));
+  tests.filter(t => t.status === 'flaky').forEach(t => insights.push(['medium', `${t.id ?? t.title} is flaky: ${t.actual}`]));
+  reqs.filter(r => r.coverage === 'not covered').forEach(r => insights.push(['high', `Requirement ${r.id} has no automated test.`]));
+  const untraced = tests.filter(t => !t.id || !t.requirement);
+  if (untraced.length) insights.push(['medium', `${untraced.length} test(s) have no test ID / requirement link: ${untraced.map(t => t.title).join('; ')}`]);
+  const gaps = categoryRows.filter(r => r.value === 0).map(r => r.label);
+  if (gaps.length) insights.push(['info', `No tests in categories: ${gaps.join(', ')}. Current coverage is ${tagCount('positive') === tests.length ? 'entirely positive (happy-path)' : 'mixed'}.`]);
+  const slowest = durationRows[0];
+  if (slowest) insights.push(['info', `Slowest test: ${slowest.title} (${fmtMs(slowest.value)}).`]);
+  if (!insights.some(i => i[0] === 'high' || i[0] === 'medium')) insights.unshift(['ok', `All ${executed} executed tests passed and every requirement is covered by a passing test.`]);
+  const insightsHtml = `<section class="card insights"><h2>Quality insights</h2><ul>${insights.map(([sev, txt]) =>
+    `<li><span class="sev ${sev}">${sev === 'ok' ? 'OK' : sev}</span>${esc(txt)}</li>`).join('')}</ul></section>`;
+
+  // ---------- Traceability ----------
+  const byId = Object.fromEntries(tests.map(t => [t.id ?? t.title, t]));
+  const trace = `<section class="card"><h2>Requirement traceability</h2><div class="table-wrap"><table>
+    <thead><tr><th>Req</th><th>Requirement</th><th>Tests</th><th>Coverage</th></tr></thead><tbody>
+    ${reqs.map(r => `<tr><td class="mono">${esc(r.id)}</td><td class="req-text">${esc(r.text)}</td>
+      <td>${r.testIds.length ? r.testIds.map(id => `<div><a href="#t-${esc(id)}" data-open="${esc(id)}" class="mono">${esc(id)}</a> <span class="pill ${cls(byId[id]?.status ?? '')}">${esc(byId[id]?.status ?? '')}</span></div>`).join('') : '<span class="muted">—</span>'}</td>
+      <td><span class="pill ${cls(r.coverage)}">${esc(r.coverage)}</span></td></tr>`).join('')}
+    </tbody></table></div></section>`;
+
+  // ---------- Test results ----------
+  const statuses = ['all', 'passed', 'failed', 'flaky', 'skipped'];
+  const modules = [...new Set(tests.map(t => t.module).filter(Boolean))];
+  const resultsShell = `<section><div class="card"><h2>Test results</h2>
+    <div class="filters">
+      ${statuses.map(s => `<button class="chip" data-status="${s}" aria-pressed="${s === 'all'}">${s[0].toUpperCase() + s.slice(1)}${s === 'all' ? '' : ` (${count(s)})`}</button>`).join('')}
+      <select id="f-layer" aria-label="Layer"><option value="">All layers</option><option value="api">API</option><option value="ui">UI</option></select>
+      <select id="f-module" aria-label="Module"><option value="">All modules</option>${modules.map(m => `<option>${esc(m)}</option>`).join('')}</select>
+      <input type="search" id="f-q" placeholder="Search ID, title, requirement, tag…" aria-label="Search">
+    </div>
+    <div id="results"></div></div></section>`;
+
+  const kv = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  function testCard(t) {
+    const steps = t.steps.length ? `<div class="steps"><h2>Steps</h2><ol>${t.steps.map(s =>
+      `<li class="${s.failed ? 'failed' : ''}"><span>${s.failed ? '✗ ' : ''}${esc(s.title)}${s.assertions && s.category === 'test.step' ? ` <span class="muted">(${s.assertions} assertion${s.assertions > 1 ? 's' : ''})</span>` : ''}</span><span class="muted mono">${fmtMs(s.durationMs)}</span></li>`).join('')}</ol></div>` : '';
+    const error = t.error ? `<div><h2>Failure reason</h2>${t.error.location ? `<div class="mono muted" style="margin-bottom:6px">${esc(t.error.location)}</div>` : ''}<pre class="error">${esc(t.error.message)}${t.error.snippet ? '\n\n' + esc(t.error.snippet) : ''}</pre></div>` : '';
+    const evidence = t.evidence.length ? `<div class="evidence"><h2>Evidence</h2>${t.evidence.map(e => {
+      const cap = `<figcaption>${esc(e.name)}${t.attempts > 1 ? ` · attempt ${e.attempt}` : ''}</figcaption>`;
+      if (e.kind === 'image') return `<figure>${cap}<a href="${e.content}" target="_blank" rel="noopener"><img loading="lazy" src="${e.content}" alt="${esc(e.name)}"></a></figure>`;
+      if (e.kind === 'text') return `<figure>${cap}<pre>${esc(e.content)}</pre></figure>`;
+      return `<figure>${cap}<a href="${esc(e.content)}">${esc(e.content)}</a>${e.name === 'trace' ? ' <span class="muted">(open with <span class="mono">npx playwright show-trace</span>)</span>' : ''}</figure>`;
+    }).join('')}</div>` : '<div class="muted">No evidence attached.</div>';
+
+    return `<details class="test" id="t-${esc(t.id ?? t.title)}" data-status="${esc(t.status)}">
+      <summary>
+        <span class="pill ${cls(t.status)}">${esc(t.status)}</span>
+        <span class="mono sum-id">${esc(t.id ?? '—')}</span>
+        <span><b>${esc(t.title)}</b><br><span class="muted" style="font-size:12px">${t.requirement ? `Req ${esc(t.requirement)} · ` : ''}${esc(t.module ?? '')}${t.priority ? ` · <span class="prio-${esc(t.priority)}">${esc(t.priority)}</span>` : ''}</span></span>
+        <span class="muted mono">${fmtMs(t.durationMs)}</span>
+      </summary>
+      <div class="body">
+        <dl class="kv">
+          ${kv('Test ID', `<span class="mono">${esc(t.id ?? '—')}</span>`)}
+          ${kv('Requirement', esc(t.requirement))}
+          ${kv('Module', esc(t.module))}
+          ${kv('Tags', t.tags.map(g => `<span class="tag">${esc(g)}</span>`).join(''))}
+          ${kv('Priority', t.priority ? `<span class="prio-${esc(t.priority)}">${esc(t.priority)}</span>` : '')}
+          ${kv('Preconditions', esc(t.preconditions))}
+          ${kv('Test data', esc(t.testData))}
+          ${kv('Expected result', esc(t.expected))}
+          ${kv('Actual result', `<span class="pill ${cls(t.status)}" style="margin-right:6px">${esc(t.status)}</span>${esc(t.actual)}`)}
+          ${kv('Duration', `${fmtMs(t.durationMs)}${t.attempts > 1 ? ` · ${t.attempts} attempts` : ''}`)}
+          ${kv('Location', `<span class="mono">${esc(t.file)}:${t.line}</span> · ${esc(t.project)}`)}
+        </dl>
+        ${error}${steps}${evidence}
+      </div>
+    </details>`;
+  }
+
+  // ---------- Environment ----------
+  const envHtml = `<section class="card"><h2>Execution environment</h2><dl class="kv">
+    ${kv('Base URL', `<span class="mono">${esc(env.baseURL ?? '—')}</span>`)}
+    ${kv('Browsers / projects', esc(env.projects.join(', ')))}
+    ${kv('Playwright', esc(env.playwright))}
+    ${kv('Node.js', esc(env.node))}
+    ${kv('OS', esc(env.os))}
+    ${kv('Workers', esc(env.workers))}
+    ${kv('Retries', esc(env.retries))}
+    ${kv('CI', env.ci ? 'yes' : 'no (local run)')}
+    ${kv('Git', env.branch ? `<span class="mono">${esc(env.branch)} @ ${esc(env.commit)}</span>${env.uncommittedChanges ? ' · uncommitted changes present' : ''}` : '')}
+  </dl></section>`;
+
+  const footer = `<footer>Generated from real Playwright results by <span class="mono">reporters/dashboard/dashboard-reporter.ts</span>
+    ${DATA.playwrightReportHref ? ` · <a href="${esc(DATA.playwrightReportHref)}">Open the Playwright HTML report</a> (traces)` : ''}</footer>`;
+
+  app.innerHTML = header + kpis + charts + insightsHtml + trace + resultsShell + envHtml + footer;
+
+  // ---------- Filtering ----------
+  const state = { status: 'all', layer: '', module: '', q: '' };
+  const resultsEl = document.getElementById('results');
+  function renderResults() {
+    const q = state.q.toLowerCase();
+    const list = tests.filter(t =>
+      (state.status === 'all' || t.status === state.status) &&
+      (!state.layer || t.tags.includes(state.layer)) &&
+      (!state.module || t.module === state.module) &&
+      (!q || [t.id, t.title, t.requirement, t.module, ...t.tags].join(' ').toLowerCase().includes(q)));
+    resultsEl.innerHTML = list.length ? list.map(testCard).join('') : '<div class="empty">No tests match the current filters.</div>';
+  }
+  app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+    state.status = b.dataset.status;
+    app.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    renderResults();
+  }));
+  document.getElementById('f-layer').addEventListener('change', e => { state.layer = e.target.value; renderResults(); });
+  document.getElementById('f-module').addEventListener('change', e => { state.module = e.target.value; renderResults(); });
+  document.getElementById('f-q').addEventListener('input', e => { state.q = e.target.value; renderResults(); });
+  app.addEventListener('click', e => {
+    const id = e.target.closest('[data-open]')?.dataset.open;
+    if (!id) return;
+    state.status = 'all'; state.layer = ''; state.module = ''; state.q = '';
+    app.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.status === 'all')));
+    document.getElementById('f-layer').value = ''; document.getElementById('f-module').value = ''; document.getElementById('f-q').value = '';
+    renderResults();
+    const el = document.getElementById(`t-${id}`);
+    if (el) { el.open = true; }
+  });
+  renderResults();
+  // Failed tests open by default so the failure reason is visible immediately.
+  resultsEl.querySelectorAll('details[data-status="failed"]').forEach(d => d.open = true);
+})();
+</script>
+</body>
+</html>

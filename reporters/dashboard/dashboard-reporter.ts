@@ -1,0 +1,275 @@
+import type {
+    FullConfig, FullResult, Reporter, Suite, TestCase, TestResult, TestStep,
+} from "@playwright/test/reporter";
+import { execSync } from "child_process";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+
+/**
+ * Custom Playwright reporter that builds a self-contained HTML test execution dashboard
+ * from the REAL results of the run: status, durations, retries, steps, errors, evidence
+ * (screenshots, API exchanges, traces) and requirement traceability.
+ *
+ * Traceability metadata comes from each test's annotations (see tests/support/testMeta.ts);
+ * requirement text is parsed from REQUIREMENTS.md. Nothing in the report is hardcoded.
+ *
+ * Usage (playwright.config.ts):
+ *   reporter: [['./reporters/dashboard/dashboard-reporter.ts', { outputFile: 'dashboard-report/index.html' }]]
+ */
+
+type Options = {
+    outputFile?: string;
+    requirementsFile?: string;
+    title?: string;
+};
+
+type Status = "passed" | "failed" | "flaky" | "skipped" | "not run";
+
+/** Classification taxonomy. Keep in sync with `Category` in tests/support/testMeta.ts. */
+const CATEGORY_TAXONOMY = [
+    "positive", "negative", "boundary", "edge", "functional", "regression",
+    "smoke", "integration", "data-validation", "error-handling", "security",
+];
+
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_TEXT_CHARS = 20_000;
+
+const stripAnsi = (s = "") => s.replace(/\u001b\[[0-9;]*m/g, "");
+
+function git(command: string): string | undefined {
+    try {
+        return execSync(`git ${command}`, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim() || undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+class DashboardReporter implements Reporter {
+    private config!: FullConfig;
+    private suite!: Suite;
+    private startTime = new Date();
+    private readonly attempts = new Map<string, TestResult[]>();
+
+    constructor(private readonly options: Options = {}) {}
+
+    printsToStdio() {
+        return false;
+    }
+
+    onBegin(config: FullConfig, suite: Suite) {
+        this.config = config;
+        this.suite = suite;
+        this.startTime = new Date();
+    }
+
+    onTestEnd(test: TestCase, result: TestResult) {
+        const list = this.attempts.get(test.id) ?? [];
+        list.push(result);
+        this.attempts.set(test.id, list);
+    }
+
+    async onEnd(result: FullResult) {
+        const rootDir = this.config.configFile ? path.dirname(this.config.configFile) : process.cwd();
+        const outputFile = path.resolve(rootDir, this.options.outputFile ?? "dashboard-report/index.html");
+        const outputDir = path.dirname(outputFile);
+        fs.mkdirSync(outputDir, { recursive: true });
+
+        const tests = this.suite.allTests().map(test => this.describeTest(test, rootDir, outputDir));
+        const requirements = this.loadRequirements(rootDir, tests);
+
+        const data = {
+            title: this.options.title ?? "Test Execution Dashboard",
+            run: {
+                status: result.status,
+                startTime: this.startTime.toISOString(),
+                durationMs: result.duration,
+            },
+            environment: {
+                playwright: this.config.version,
+                node: process.version,
+                os: `${os.type()} ${os.release()} (${os.arch()})`,
+                // Projects that actually ran (e.g. --project=chromium), not every project in the config.
+                projects: [...new Set(tests.map(t => t.project))],
+                baseURL: this.config.projects[0]?.use?.baseURL,
+                workers: this.config.workers,
+                retries: this.config.projects[0]?.retries ?? 0,
+                ci: !!process.env.CI,
+                branch: git("rev-parse --abbrev-ref HEAD"),
+                commit: git("rev-parse --short HEAD"),
+                uncommittedChanges: !!git("status --porcelain"),
+            },
+            categoryTaxonomy: CATEGORY_TAXONOMY,
+            requirements,
+            tests,
+            playwrightReportHref: this.playwrightReportHref(rootDir, outputDir),
+        };
+
+        const templatePath = path.join(__dirname, "template.html");
+        const json = JSON.stringify(data).replace(/</g, "\\u003c");
+        const html = fs.readFileSync(templatePath, "utf8").replace("/*__REPORT_DATA__*/null", () => json);
+        fs.writeFileSync(outputFile, html);
+
+        console.log(`\n  Dashboard report: ${path.relative(process.cwd(), outputFile)}\n`);
+    }
+
+    private describeTest(test: TestCase, rootDir: string, outputDir: string) {
+        const attempts = this.attempts.get(test.id) ?? [];
+        const last = attempts.at(-1);
+        const annotation = (type: string) => test.annotations.find(a => a.type === type)?.description;
+        const status = this.statusOf(test, last);
+        const firstFailure = attempts.find(a => a.status === "failed" || a.status === "timedOut");
+        const error = (last?.status === "passed" ? firstFailure : last)?.errors[0];
+
+        return {
+            id: annotation("test-id") ?? null,
+            title: test.titlePath().slice(3).join(" › "),
+            file: path.relative(rootDir, test.location.file),
+            line: test.location.line,
+            project: test.parent.project()?.name ?? "",
+            requirement: annotation("requirement") ?? null,
+            module: annotation("module") ?? null,
+            priority: annotation("priority") ?? null,
+            preconditions: annotation("preconditions") ?? null,
+            testData: annotation("test-data") ?? null,
+            expected: annotation("expected") ?? null,
+            tags: test.tags.map(t => t.replace(/^@/, "")),
+            status,
+            durationMs: last?.duration ?? 0,
+            attempts: attempts.length,
+            startTime: last?.startTime?.toISOString() ?? null,
+            actual: this.actualResult(status, last, attempts, error?.message),
+            error: error
+                ? {
+                    message: stripAnsi(error.message ?? error.value ?? ""),
+                    snippet: stripAnsi(error.snippet ?? ""),
+                    location: error.location
+                        ? `${path.relative(rootDir, error.location.file)}:${error.location.line}`
+                        : null,
+                }
+                : null,
+            steps: last ? this.describeSteps(last.steps) : [],
+            evidence: this.describeEvidence(attempts, outputDir),
+        };
+    }
+
+    private statusOf(test: TestCase, last?: TestResult): Status {
+        if (!last) return "not run";
+        switch (test.outcome()) {
+            case "flaky": return "flaky";
+            case "skipped": return "skipped";
+            case "unexpected": return "failed";
+            default: return last.status === "skipped" ? "skipped" : "passed";
+        }
+    }
+
+    private countAssertions(steps: TestStep[]): number {
+        return steps.reduce((n, s) => n + (s.category === "expect" ? 1 : 0) + this.countAssertions(s.steps), 0);
+    }
+
+    /**
+     * One-line summary of an assertion failure: the matcher line plus the expected/received
+     * values (or diff lines), e.g. `toEqual failed · - "Sarees" · + "Saree"`.
+     */
+    private summariseError(message: string): string {
+        const lines = stripAnsi(message).split("\n");
+        const headline = (lines.find(l => l.trim()) ?? "Unknown error").replace(/^Error:\s*/, "");
+        const details = lines
+            .filter(l => /^(Expected|Received)\b[^:]*:/.test(l) || /^[-+]\s{3}\S/.test(l))
+            .map(l => l.trim().replace(/\s+/g, " ").replace(/,$/, ""))
+            .slice(0, 6);
+        const summary = details.length ? `${headline} · ${details.join(" · ")}` : headline;
+        return summary.length > 300 ? `${summary.slice(0, 297)}...` : summary;
+    }
+
+    private actualResult(status: Status, last: TestResult | undefined, attempts: TestResult[], errorMessage?: string) {
+        const firstLine = this.summariseError(errorMessage ?? "");
+        switch (status) {
+            case "passed": {
+                const n = last ? this.countAssertions(last.steps) : 0;
+                return n > 0 ? `As expected: all ${n} assertions passed` : "Completed without errors";
+            }
+            case "flaky":
+                return `Passed on attempt ${attempts.length} after failing earlier: ${firstLine}`;
+            case "failed":
+                return last?.status === "timedOut" ? `Timed out: ${firstLine}` : firstLine;
+            case "skipped":
+                return "Not executed (skipped)";
+            default:
+                return "Not executed";
+        }
+    }
+
+    /** Top-level steps a reader cares about: test.step blocks, API calls and assertions. */
+    private describeSteps(steps: TestStep[]): { title: string; category: string; durationMs: number; failed: boolean; assertions: number }[] {
+        return steps
+            .filter(s => ["test.step", "pw:api", "expect"].includes(s.category))
+            .map(s => ({
+                title: s.title,
+                category: s.category,
+                durationMs: s.duration,
+                failed: !!s.error,
+                assertions: (s.category === "expect" ? 1 : 0) + this.countAssertions(s.steps),
+            }));
+    }
+
+    private describeEvidence(attempts: TestResult[], outputDir: string) {
+        const evidence: { name: string; kind: "image" | "text" | "link"; attempt: number; contentType: string; content: string }[] = [];
+        attempts.forEach((attempt, index) => {
+            for (const a of attempt.attachments) {
+                const item = { name: a.name, attempt: index + 1, contentType: a.contentType };
+                if (a.contentType.startsWith("image/") && a.path && fs.existsSync(a.path)) {
+                    const bytes = fs.statSync(a.path).size;
+                    if (bytes <= MAX_IMAGE_BYTES) {
+                        const b64 = fs.readFileSync(a.path).toString("base64");
+                        evidence.push({ ...item, kind: "image", content: `data:${a.contentType};base64,${b64}` });
+                        continue;
+                    }
+                }
+                if (a.body && (a.contentType.startsWith("text/") || a.contentType.includes("json"))) {
+                    evidence.push({ ...item, kind: "text", content: a.body.toString("utf8").slice(0, MAX_TEXT_CHARS) });
+                } else if (a.path) {
+                    evidence.push({ ...item, kind: "link", content: path.relative(outputDir, a.path).split(path.sep).join("/") });
+                }
+            }
+        });
+        return evidence;
+    }
+
+    /** Parses "## <id>" sections of REQUIREMENTS.md and links each to the tests that trace to it. */
+    private loadRequirements(rootDir: string, tests: ReturnType<DashboardReporter["describeTest"]>[]) {
+        const file = path.resolve(rootDir, this.options.requirementsFile ?? "REQUIREMENTS.md");
+        const sections: { id: string; text: string }[] = [];
+        if (fs.existsSync(file)) {
+            const parts = fs.readFileSync(file, "utf8").split(/^##\s+(.+)$/m);
+            for (let i = 1; i < parts.length; i += 2) {
+                sections.push({ id: parts[i].trim(), text: parts[i + 1].trim() });
+            }
+        }
+        // Include any requirement IDs referenced by tests but missing from the file, so nothing is hidden.
+        for (const t of tests) {
+            if (t.requirement && !sections.some(s => s.id === t.requirement)) {
+                sections.push({ id: t.requirement, text: "(not found in requirements file)" });
+            }
+        }
+        return sections.map(s => {
+            const linked = tests.filter(t => t.requirement === s.id);
+            const statuses = linked.map(t => t.status);
+            const coverage =
+                linked.length === 0 ? "not covered"
+                    : statuses.includes("failed") ? "failing"
+                        : statuses.every(st => st === "passed" || st === "flaky") ? (statuses.includes("flaky") ? "flaky" : "passing")
+                            : "partially executed";
+            return { ...s, testIds: linked.map(t => t.id ?? t.title), coverage };
+        });
+    }
+
+    private playwrightReportHref(rootDir: string, outputDir: string): string | null {
+        const html = this.config.reporter.find(([name]) => name === "html");
+        if (!html) return null;
+        const folder = (html[1] as { outputFolder?: string } | undefined)?.outputFolder ?? "playwright-report";
+        return path.relative(outputDir, path.resolve(rootDir, folder, "index.html")).split(path.sep).join("/");
+    }
+}
+
+export default DashboardReporter;
