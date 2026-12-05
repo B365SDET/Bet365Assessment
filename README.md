@@ -1,3 +1,5 @@
+> **Candidate notes:** root causes, fixes and design decisions for each problem are in [SOLUTIONS.md](./SOLUTIONS.md).
+
 # Intro
 Welcome to the assessment! 
 

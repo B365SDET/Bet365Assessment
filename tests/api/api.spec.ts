@@ -2,6 +2,9 @@ import { test, expect, APIResponse } from "@playwright/test";
 
 const API_BASE_URL = "https://automationexercise.com/api";
 
+// Scoped to the API tests only (previously set globally, which also affected E2E browser requests).
+test.use({ extraHTTPHeaders: { Accept: "application/json" } });
+
 /**
  * This API reports failures in the JSON body (`responseCode`) while often still returning
  * HTTP 200, so a successful call must be verified at BOTH levels.

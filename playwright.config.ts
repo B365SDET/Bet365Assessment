@@ -23,17 +23,18 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  reporter: [['list'], ['html', { open: 'never' }]],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('')`. */
     baseURL: process.env.BASE_URL ?? 'https://automationexercise.com',
 
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
-    extraHTTPHeaders: {
-      'Accept': 'application/json',
-    }
+    /* Keep trace + screenshot only for failed tests, so failures are debuggable locally
+       without needing a retry. See https://playwright.dev/docs/trace-viewer */
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    /* NOTE: the `Accept: application/json` header was moved from here into the API spec:
+       set globally it was also sent with every browser navigation in the E2E tests. */
   },
 
   /* Configure projects for major browsers */
