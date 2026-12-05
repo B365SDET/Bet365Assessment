@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures';
 import { HomePage } from '../pageObjects/HomePage';
+import { CartPage } from '../pageObjects/CartPage';
 
 // 1.3 FIXED
 // Root causes:
@@ -31,7 +32,42 @@ test('Mens category has the expected clothing categories', async ({ page }) => {
   }
 });
 
-// 1.4 FIXME
-test.skip("A user can successfully add an item to their cart", async () => {
+// 1.4 IMPLEMENTED
+// Verifies the outcome, not just the action: the product must actually be in the cart with
+// the correct name, price and quantity - a confirmation modal alone is not proof.
+// Each test gets a fresh browser context (new session), so the cart starts empty and the
+// test is independent of other tests and safe to run in parallel.
+test('A user can successfully add an item to their cart', async ({ page }) => {
+  const productName = 'Blue Top';
+  const homePage = new HomePage(page);
+  const cartPage = new CartPage(page);
+  let listedPrice = '';
 
-})
+  await test.step('Add the product to the cart from the home page', async () => {
+    await homePage.goto();
+    listedPrice = await homePage.productCardPrice(productName);
+    expect(listedPrice).toMatch(/^Rs\. \d+$/);
+
+    const modal = await homePage.addProductToCart(productName);
+    await expect(modal.title).toHaveText('Added!');
+    await expect(modal.message).toHaveText('Your product has been added to cart.');
+
+    await modal.viewCart();
+    await expect(page).toHaveURL(/\/view_cart$/);
+  });
+
+  await test.step('Cart contains exactly that product, once, at the listed price', async () => {
+    await expect(cartPage.rows).toHaveCount(1);
+
+    const cartItem = cartPage.row(productName);
+    await expect(cartItem.name).toHaveText(productName);
+    await expect(cartItem.price).toHaveText(listedPrice);
+    await expect(cartItem.quantity).toHaveText('1');
+    await expect(cartItem.total).toHaveText(listedPrice);
+  });
+
+  await test.step('Cart contents persist when the cart page is reloaded', async () => {
+    await cartPage.goto();
+    await expect(cartPage.row(productName).root).toHaveCount(1);
+  });
+});
