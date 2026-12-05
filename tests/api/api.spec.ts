@@ -1,17 +1,24 @@
 import { test, expect } from "@playwright/test";
 
-// 1.1 FIXME
-test("Status Code 200", async ({request}) => {
+// 1.1 FIXED
+// Root cause: the test asserted that EVERY product's category was "Saree", but the
+// requirement is that the SET of categories across all products matches the expected list.
+// The hardcoded product count (34) was also removed: it is not part of the requirement
+// and breaks whenever the catalogue changes.
+test("productsList returns the expected product categories", async ({ request }) => {
+    const expectedCategories = ["Tops", "Tshirts", "Dress", "Tops & Shirts", "Jeans", "Saree"];
+
     const response = await request.get("https://automationexercise.com/api/productsList");
+    expect(response.status()).toBe(200);
 
     const { responseCode, products } = await response.json();
-
     expect(responseCode).toBe(200);
-    expect(products.length).toEqual(34);
-    for (let p of products) {
-        const category = p.category;
-        expect(category.category).toBe("Saree");
-    }
+    expect(products.length).toBeGreaterThan(0);
+
+    const actualCategories = [...new Set<string>(products.map((p: any) => p.category.category))];
+
+    // Order-independent, exact match: catches both missing and unexpected categories.
+    expect(actualCategories.sort()).toEqual([...expectedCategories].sort());
 })
 
 // 1.2 FIXME
