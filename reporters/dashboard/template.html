@@ -9,7 +9,7 @@
     --bg: #f5f6f8; --surface: #ffffff; --surface-2: #f0f2f5; --border: #e2e5ea;
     --text: #1b1f24; --muted: #5e6672; --accent: #2f5bd3;
     --pass: #1f8a4c; --pass-bg: #e3f4ea; --fail: #c8322b; --fail-bg: #fbe6e4;
-    --flaky: #b26b00; --flaky-bg: #fdf0d9; --skip: #6b7280; --skip-bg: #eceef1;
+    --flaky: #b26b00; --flaky-bg: #fdf0d9; --known: #7b3fc4; --known-bg: #efe6fb; --skip: #6b7280; --skip-bg: #eceef1;
     --gap: #b26b00; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
@@ -18,7 +18,7 @@
       --bg: #0f1216; --surface: #171b21; --surface-2: #1e232b; --border: #2a313b;
       --text: #e6e9ee; --muted: #9aa3af; --accent: #7aa2ff;
       --pass: #4cc38a; --pass-bg: #15301f; --fail: #ff7a70; --fail-bg: #3a1a18;
-      --flaky: #f0b44c; --flaky-bg: #3a2c12; --skip: #9aa3af; --skip-bg: #252b33;
+      --flaky: #f0b44c; --flaky-bg: #3a2c12; --known: #c4a1ff; --known-bg: #2c2140; --skip: #9aa3af; --skip-bg: #252b33;
       --gap: #f0b44c; --shadow: none;
     }
   }
@@ -40,6 +40,8 @@
   .pill.passed, .pill.passing { background: var(--pass-bg); color: var(--pass); }
   .pill.failed, .pill.failing { background: var(--fail-bg); color: var(--fail); }
   .pill.flaky { background: var(--flaky-bg); color: var(--flaky); }
+  .pill.known-defect { background: var(--known-bg); color: var(--known); }
+  .kpi.known .value { color: var(--known); }
   .pill.skipped, .pill.not-run, .pill.not-covered, .pill.partially-executed, .pill.interrupted, .pill.timedout { background: var(--skip-bg); color: var(--skip); }
   .pill.big { font-size: 14px; padding: 6px 14px; }
   .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; margin: 2px 4px 2px 0; }
@@ -65,7 +67,7 @@
 
   .insights li { margin: 6px 0; }
   .insights .sev { font-weight: 700; font-size: 11px; text-transform: uppercase; margin-right: 6px; }
-  .sev.high { color: var(--fail); } .sev.medium { color: var(--flaky); } .sev.info { color: var(--accent); } .sev.ok { color: var(--pass); }
+  .sev.high { color: var(--fail); } .sev.defect { color: var(--known); } .sev.environment { color: var(--skip); } .sev.medium { color: var(--flaky); } .sev.info { color: var(--accent); } .sev.ok { color: var(--pass); }
 
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -121,12 +123,12 @@
   const fmtMs = ms => ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1)} s`;
   const pct = (a, b) => b ? Math.round((a / b) * 1000) / 10 : 0;
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const statusColor = { 'passed': '--pass', 'failed': '--fail', 'flaky': '--flaky', 'skipped': '--skip', 'not run': '--skip' };
+  const statusColor = { 'passed': '--pass', 'failed': '--fail', 'flaky': '--flaky', 'skipped': '--skip', 'not run': '--skip', 'known defect': '--known' };
 
   const tests = DATA.tests;
   const count = st => tests.filter(t => t.status === st).length;
-  const totals = { total: tests.length, passed: count('passed'), failed: count('failed'), flaky: count('flaky'), skipped: count('skipped'), notRun: count('not run') };
-  const executed = totals.passed + totals.failed + totals.flaky;
+  const totals = { total: tests.length, passed: count('passed'), failed: count('failed'), flaky: count('flaky'), skipped: count('skipped'), notRun: count('not run'), known: count('known defect') };
+  const executed = totals.passed + totals.failed + totals.flaky + totals.known;
   const reqs = DATA.requirements;
   const reqCovered = reqs.filter(r => r.coverage !== 'not covered').length;
   const reqPassing = reqs.filter(r => r.coverage === 'passing').length;
@@ -155,14 +157,15 @@
       ${kpi('Passed', totals.passed, `${pct(totals.passed, totals.total)}% of total`, 'pass')}
       ${kpi('Failed', totals.failed, totals.failed ? 'needs attention' : 'no failures', 'fail')}
       ${kpi('Flaky', totals.flaky, 'passed only on retry', 'flaky')}
+      ${kpi('Known defects', totals.known, 'reproduced, tracked with test.fail()', 'known')}
       ${kpi('Skipped', totals.skipped + totals.notRun, totals.notRun ? `${totals.notRun} not run` : 'not executed')}
-      ${kpi('Pass rate', `${pct(totals.passed, executed)}%`, 'of executed tests', totals.failed ? 'fail' : 'pass')}
+      ${kpi('Pass rate', `${pct(totals.passed, executed)}%`, totals.known ? 'of executed; known defects count as not passed' : 'of executed tests', totals.failed ? 'fail' : 'pass')}
       ${kpi('Requirements', `${reqPassing}/${reqs.length}`, `passing · ${reqCovered}/${reqs.length} covered`)}
     </section>`;
 
   // ---------- Charts ----------
   function donut() {
-    const parts = ['passed', 'failed', 'flaky', 'skipped', 'not run'].map(s => ({ s, n: count(s) })).filter(p => p.n);
+    const parts = ['passed', 'failed', 'flaky', 'known defect', 'skipped', 'not run'].map(s => ({ s, n: count(s) })).filter(p => p.n);
     const r = 52, c = 2 * Math.PI * r; let offset = 0;
     const arcs = parts.map(p => {
       const len = (p.n / totals.total) * c;
@@ -176,7 +179,7 @@
         <text x="70" y="66" text-anchor="middle" font-size="22" font-weight="700" fill="${css('--text')}">${pct(totals.passed, executed)}%</text>
         <text x="70" y="86" text-anchor="middle" font-size="11" fill="${css('--muted')}">pass rate</text>
       </svg>
-      <div class="legend">${['passed', 'failed', 'flaky', 'skipped', 'not run'].map(s =>
+      <div class="legend">${['passed', 'failed', 'flaky', 'known defect', 'skipped', 'not run'].map(s =>
         `<div><span class="sw" style="background:${css(statusColor[s])}"></span>${s[0].toUpperCase() + s.slice(1)} <b>${count(s)}</b></div>`).join('')}</div>
     </div>`;
   }
@@ -209,17 +212,19 @@
   // ---------- Insights (derived from the data) ----------
   const insights = [];
   tests.filter(t => t.status === 'failed').forEach(t => insights.push(['high', `${t.id ?? t.title} failed${t.requirement ? ` (requirement ${t.requirement})` : ''}: ${t.actual}`]));
+  tests.filter(t => t.status === 'known defect').forEach(t => insights.push(['defect', `${t.id}: ${t.knownIssue}`]));
   tests.filter(t => t.status === 'flaky').forEach(t => insights.push(['medium', `${t.id ?? t.title} is flaky: ${t.actual}`]));
+  tests.filter(t => t.environmentIssues?.length).forEach(t => insights.push(['environment', `${t.id ?? t.title} (${t.status}): likely environment issue, not a product defect. ${t.environmentIssues.join(' | ')}`]));
   reqs.filter(r => r.coverage === 'not covered').forEach(r => insights.push(['high', `Requirement ${r.id} has no automated test.`]));
-  const untraced = tests.filter(t => !t.id || !t.requirement);
+  const untraced = tests.filter(t => !t.id || (t.scope !== 'additional' && !t.requirement));
   if (untraced.length) insights.push(['medium', `${untraced.length} test(s) have no test ID / requirement link: ${untraced.map(t => t.title).join('; ')}`]);
   const gaps = categoryRows.filter(r => r.value === 0).map(r => r.label);
   if (gaps.length) insights.push(['info', `No tests in categories: ${gaps.join(', ')}. Current coverage is ${tagCount('positive') === tests.length ? 'entirely positive (happy-path)' : 'mixed'}.`]);
   const slowest = durationRows[0];
   if (slowest) insights.push(['info', `Slowest test: ${slowest.title} (${fmtMs(slowest.value)}).`]);
-  if (!insights.some(i => i[0] === 'high' || i[0] === 'medium')) insights.unshift(['ok', `All ${executed} executed tests passed and every requirement is covered by a passing test.`]);
+  if (!insights.some(i => ['high', 'medium', 'defect', 'environment'].includes(i[0]))) insights.unshift(['ok', `All ${executed} executed tests passed and every requirement is covered by a passing test.`]);
   const insightsHtml = `<section class="card insights"><h2>Quality insights</h2><ul>${insights.map(([sev, txt]) =>
-    `<li><span class="sev ${sev}">${sev === 'ok' ? 'OK' : sev}</span>${esc(txt)}</li>`).join('')}</ul></section>`;
+    `<li><span class="sev ${sev}">${sev === 'ok' ? 'OK' : sev === 'defect' ? 'known defect' : sev}</span>${esc(txt)}</li>`).join('')}</ul></section>`;
 
   // ---------- Traceability ----------
   const byId = Object.fromEntries(tests.map(t => [t.id ?? t.title, t]));
@@ -228,10 +233,22 @@
     ${reqs.map(r => `<tr><td class="mono">${esc(r.id)}</td><td class="req-text">${esc(r.text)}</td>
       <td>${r.testIds.length ? r.testIds.map(id => `<div><a href="#t-${esc(id)}" data-open="${esc(id)}" class="mono">${esc(id)}</a> <span class="pill ${cls(byId[id]?.status ?? '')}">${esc(byId[id]?.status ?? '')}</span></div>`).join('') : '<span class="muted">—</span>'}</td>
       <td><span class="pill ${cls(r.coverage)}">${esc(r.coverage)}</span></td></tr>`).join('')}
-    </tbody></table></div></section>`;
+    </tbody></table></div>
+    ${(() => {
+      const extra = tests.filter(t => t.scope === 'additional');
+      if (!extra.length) return '';
+      return `<h2 style="margin-top:20px">Additional coverage (beyond REQUIREMENTS.md)</h2>
+      <div class="table-wrap"><table><thead><tr><th>Test</th><th>Scenario</th><th>Related to</th><th>Categories</th><th>Status</th></tr></thead><tbody>
+      ${extra.map(t => `<tr><td><a href="#t-${esc(t.id)}" data-open="${esc(t.id)}" class="mono">${esc(t.id)}</a></td><td>${esc(t.title)}</td>
+        <td class="muted">${esc(t.relatedTo ?? '')}</td>
+        <td>${t.tags.filter(g => DATA.categoryTaxonomy.includes(g)).map(g => `<span class="tag">${esc(g)}</span>`).join('')}</td>
+        <td><span class="pill ${cls(t.status)}">${esc(t.status)}</span></td></tr>`).join('')}
+      </tbody></table></div>`;
+    })()}
+    </section>`;
 
   // ---------- Test results ----------
-  const statuses = ['all', 'passed', 'failed', 'flaky', 'skipped'];
+  const statuses = ['all', 'passed', 'failed', 'flaky', 'known defect', 'skipped'];
   const modules = [...new Set(tests.map(t => t.module).filter(Boolean))];
   const resultsShell = `<section><div class="card"><h2>Test results</h2>
     <div class="filters">
@@ -258,13 +275,17 @@
       <summary>
         <span class="pill ${cls(t.status)}">${esc(t.status)}</span>
         <span class="mono sum-id">${esc(t.id ?? '—')}</span>
-        <span><b>${esc(t.title)}</b><br><span class="muted" style="font-size:12px">${t.requirement ? `Req ${esc(t.requirement)} · ` : ''}${esc(t.module ?? '')}${t.priority ? ` · <span class="prio-${esc(t.priority)}">${esc(t.priority)}</span>` : ''}</span></span>
+        <span><b>${esc(t.title)}</b><br><span class="muted" style="font-size:12px">${t.requirement ? `Req ${esc(t.requirement)} · ` : t.scope === 'additional' ? 'Additional · ' : ''}${esc(t.module ?? '')}${t.priority ? ` · <span class="prio-${esc(t.priority)}">${esc(t.priority)}</span>` : ''}</span></span>
         <span class="muted mono">${fmtMs(t.durationMs)}</span>
       </summary>
       <div class="body">
         <dl class="kv">
           ${kv('Test ID', `<span class="mono">${esc(t.id ?? '—')}</span>`)}
           ${kv('Requirement', esc(t.requirement))}
+          ${kv('Scope', t.scope === 'additional' ? 'Additional coverage (not in REQUIREMENTS.md)' : esc(t.scope))}
+          ${kv('Related to', esc(t.relatedTo))}
+          ${kv('Environment issue', t.environmentIssues?.length ? esc(t.environmentIssues.join('\n')) : '')}
+          ${kv('Known defect', t.knownIssue ? `<span style="color:var(--known)">${esc(t.knownIssue)}</span>` : '')}
           ${kv('Module', esc(t.module))}
           ${kv('Tags', t.tags.map(g => `<span class="tag">${esc(g)}</span>`).join(''))}
           ${kv('Priority', t.priority ? `<span class="prio-${esc(t.priority)}">${esc(t.priority)}</span>` : '')}

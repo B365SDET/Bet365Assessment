@@ -24,7 +24,11 @@ type Options = {
     title?: string;
 };
 
-type Status = "passed" | "failed" | "flaky" | "skipped" | "not run";
+/**
+ * "known defect": a test marked with test.fail() (documented product defect) that failed as expected.
+ * If such a test unexpectedly passes, it is reported as "failed" so the stale marker gets noticed.
+ */
+type Status = "passed" | "failed" | "flaky" | "skipped" | "not run" | "known defect";
 
 /** Classification taxonomy. Keep in sync with `Category` in tests/support/testMeta.ts. */
 const CATEGORY_TAXONOMY = [
@@ -120,6 +124,14 @@ class DashboardReporter implements Reporter {
         const status = this.statusOf(test, last);
         const firstFailure = attempts.find(a => a.status === "failed" || a.status === "timedOut");
         const error = (last?.status === "passed" ? firstFailure : last)?.errors[0];
+        // Runtime classification added by the fixture (tests/fixtures.ts) on any failed attempt.
+        const environmentIssues = attempts.flatMap((a, i) =>
+            (a.annotations ?? [])
+                .filter(an => an.type === "environment-issue")
+                .map(an => `Attempt ${i + 1}: ${an.description}`));
+        const knownIssue = test.expectedStatus === "failed"
+            ? (annotation("fail") ?? "Marked as expected to fail")
+            : null;
 
         return {
             id: annotation("test-id") ?? null,
@@ -128,6 +140,10 @@ class DashboardReporter implements Reporter {
             line: test.location.line,
             project: test.parent.project()?.name ?? "",
             requirement: annotation("requirement") ?? null,
+            scope: annotation("scope") ?? null,
+            relatedTo: annotation("related-to") ?? null,
+            knownIssue,
+            environmentIssues,
             module: annotation("module") ?? null,
             priority: annotation("priority") ?? null,
             preconditions: annotation("preconditions") ?? null,
@@ -138,7 +154,9 @@ class DashboardReporter implements Reporter {
             durationMs: last?.duration ?? 0,
             attempts: attempts.length,
             startTime: last?.startTime?.toISOString() ?? null,
-            actual: this.actualResult(status, last, attempts, error?.message),
+            actual: test.expectedStatus === "failed" && last?.status === "passed"
+                ? "Expected to fail (known defect) but PASSED: the defect may be fixed; verify and remove test.fail()"
+                : this.actualResult(status, last, attempts, error?.message),
             error: error
                 ? {
                     message: stripAnsi(error.message ?? error.value ?? ""),
@@ -155,6 +173,9 @@ class DashboardReporter implements Reporter {
 
     private statusOf(test: TestCase, last?: TestResult): Status {
         if (!last) return "not run";
+        if (test.expectedStatus === "failed") {
+            return test.outcome() === "expected" ? "known defect" : "failed";
+        }
         switch (test.outcome()) {
             case "flaky": return "flaky";
             case "skipped": return "skipped";
@@ -193,6 +214,8 @@ class DashboardReporter implements Reporter {
                 return `Passed on attempt ${attempts.length} after failing earlier: ${firstLine}`;
             case "failed":
                 return last?.status === "timedOut" ? `Timed out: ${firstLine}` : firstLine;
+            case "known defect":
+                return `Defect reproduced: ${firstLine}`;
             case "skipped":
                 return "Not executed (skipped)";
             default:
@@ -257,7 +280,7 @@ class DashboardReporter implements Reporter {
             const statuses = linked.map(t => t.status);
             const coverage =
                 linked.length === 0 ? "not covered"
-                    : statuses.includes("failed") ? "failing"
+                    : statuses.includes("failed") || statuses.includes("known defect") ? "failing"
                         : statuses.every(st => st === "passed" || st === "flaky") ? (statuses.includes("flaky") ? "flaky" : "passing")
                             : "partially executed";
             return { ...s, testIds: linked.map(t => t.id ?? t.title), coverage };

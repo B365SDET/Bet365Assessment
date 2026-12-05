@@ -18,8 +18,10 @@ export default defineConfig({
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
-  retries: process.env.CI ? 1 : 0,
+  /* One retry everywhere: the shared public site intermittently returns HTTP 5xx (see
+     tests/fixtures.ts). Retries do not hide problems: a test that only passes on retry is
+     reported as "flaky" (with the failed attempt's evidence) in both HTML reports. */
+  retries: 1,
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */

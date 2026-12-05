@@ -1,8 +1,7 @@
 import { test, expect, APIResponse } from "@playwright/test";
 import { meta } from "../support/testMeta";
 import { apiGet } from "../support/apiEvidence";
-
-const API_BASE_URL = "https://automationexercise.com/api";
+import { API_BASE_URL } from "../support/apiConfig";
 
 // Scoped to the API tests only (previously set globally, which also affected E2E browser requests).
 test.use({ extraHTTPHeaders: { Accept: "application/json" } });

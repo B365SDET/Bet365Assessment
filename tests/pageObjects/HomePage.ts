@@ -75,15 +75,23 @@ export class CartModal {
     readonly title: Locator;
     readonly message: Locator;
     readonly viewCartLink: Locator;
+    readonly continueShoppingButton: Locator;
 
     constructor(page: Page) {
         this.root = page.locator("#cartModal");
         this.title = this.root.locator(".modal-title");
         this.message = this.root.locator(".modal-body p").first();
         this.viewCartLink = this.root.getByRole("link", { name: "View Cart" });
+        this.continueShoppingButton = this.root.getByRole("button", { name: "Continue Shopping" });
     }
 
     async viewCart() {
         await this.viewCartLink.click();
+    }
+
+    /** Closes the modal and waits until it is gone, so the next click is not intercepted. */
+    async continueShopping() {
+        await this.continueShoppingButton.click();
+        await expect(this.root).toBeHidden();
     }
 }

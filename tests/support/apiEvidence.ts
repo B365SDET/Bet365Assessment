@@ -37,27 +37,34 @@ function formatBody(raw: string): string {
         : text;
 }
 
+export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
+
 /**
- * GET wrapper that attaches the request/response exchange to the running test as evidence
+ * Sends a request and attaches the request/response exchange to the running test as evidence
  * (shown in the dashboard and the Playwright HTML report), whether the test passes or fails.
  */
-export async function apiGet(
+export async function apiRequest(
     request: APIRequestContext,
+    method: HttpMethod,
     url: string,
-    params?: Record<string, string>,
+    options: { params?: Record<string, string>; form?: Record<string, string> } = {},
 ): Promise<APIResponse> {
-    const response = await request.get(url, { params });
+    const response = await request.fetch(url, { method, params: options.params, form: options.form });
     const evidence = {
-        request: { method: "GET", url: response.url() },
+        request: { method, url: response.url(), ...(options.form ? { form: options.form } : {}) },
         response: {
             status: response.status(),
             contentType: response.headers()["content-type"],
             body: formatBody(await response.text()),
         },
     };
-    await test.info().attach(`API exchange: GET ${new URL(response.url()).pathname}`, {
+    await test.info().attach(`API exchange: ${method} ${new URL(response.url()).pathname}`, {
         contentType: "application/json",
         body: JSON.stringify(evidence, null, 2),
     });
     return response;
+}
+
+export function apiGet(request: APIRequestContext, url: string, params?: Record<string, string>) {
+    return apiRequest(request, "GET", url, { params });
 }

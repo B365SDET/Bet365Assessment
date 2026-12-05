@@ -12,10 +12,32 @@ import { test as base, expect } from "@playwright/test";
 const AD_HOSTS =
     /googlesyndication\.com|doubleclick\.net|googletagservices\.com|googleadservices\.com|adservice\.google\.|fundingchoicesmessages\.google\.com/;
 
+/** Host of the application under test; server errors from other hosts are not ours to report. */
+const APP_HOST = "automationexercise.com";
+
 export const test = base.extend({
-    context: async ({ context }, use) => {
+    context: async ({ context }, use, testInfo) => {
         await context.route(AD_HOSTS, route => route.abort());
+
+        // Environment-failure classification: the public practice site intermittently returns
+        // HTTP 5xx (observed: 503 on /view_cart). Record every 5xx from the app during the test;
+        // if the test then fails, annotate it so the failure is triaged as a likely environment
+        // issue (with the exact requests) rather than mistaken for a product or test defect.
+        const serverErrors: string[] = [];
+        context.on("response", response => {
+            if (response.status() >= 500 && new URL(response.url()).hostname.endsWith(APP_HOST)) {
+                serverErrors.push(`${response.request().method()} ${new URL(response.url()).pathname} → ${response.status()}`);
+            }
+        });
+
         await use(context);
+
+        if (serverErrors.length && testInfo.status !== testInfo.expectedStatus) {
+            testInfo.annotations.push({
+                type: "environment-issue",
+                description: `Server error(s) from the application during this attempt: ${serverErrors.join(", ")}`,
+            });
+        }
     },
 });
 

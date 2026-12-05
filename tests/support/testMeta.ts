@@ -30,8 +30,15 @@ export type Priority = "Critical" | "High" | "Medium" | "Low";
 export interface TestMeta {
     /** Unique, stable test case ID, e.g. "TC-API-01". */
     id: string;
-    /** Requirement ID from REQUIREMENTS.md, e.g. "1.1". */
-    requirement: string;
+    /**
+     * Requirement ID from REQUIREMENTS.md, e.g. "1.1".
+     * Use `null` together with `scope: "additional"` for coverage beyond the written requirements.
+     */
+    requirement: string | null;
+    /** "requirement" (default): verifies a written requirement. "additional": extra coverage (negative, boundary, ...). */
+    scope?: "requirement" | "additional";
+    /** For additional tests: what the test relates to, e.g. "Endpoint from requirement 1.2". */
+    relatedTo?: string;
     /** Feature / module under test. */
     module: string;
     layer: Layer;
@@ -43,11 +50,20 @@ export interface TestMeta {
 }
 
 export function meta(m: TestMeta): TestDetails {
+    const scope = m.scope ?? "requirement";
+    if (scope === "requirement" && !m.requirement) {
+        throw new Error(`${m.id}: a requirement-scoped test needs a requirement ID`);
+    }
     return {
-        tag: [`@${m.layer}`, ...m.categories.map(c => `@${c}`), `@${m.priority.toLowerCase()}`],
+        tag: [
+            `@${m.layer}`, ...m.categories.map(c => `@${c}`), `@${m.priority.toLowerCase()}`,
+            ...(scope === "additional" ? ["@additional"] : []),
+        ],
         annotation: [
             { type: "test-id", description: m.id },
-            { type: "requirement", description: m.requirement },
+            ...(m.requirement ? [{ type: "requirement", description: m.requirement }] : []),
+            { type: "scope", description: scope },
+            ...(m.relatedTo ? [{ type: "related-to", description: m.relatedTo }] : []),
             { type: "module", description: m.module },
             { type: "priority", description: m.priority },
             { type: "preconditions", description: m.preconditions },

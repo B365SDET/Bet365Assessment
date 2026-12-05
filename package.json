@@ -8,10 +8,11 @@
   "main": "index.js",
   "scripts": {
     "test": "npx playwright test --project=chromium",
-    "test:api": "npx playwright test ./tests/api/api.spec.ts --project=chromium",
-    "test:e2e": "npx playwright test ./tests/e2e/e2e.spec.ts --project=chromium",
-    "test:e2e:ui": "npx playwright test --ui ./tests/e2e/e2e.spec.ts --project=chromium",
-    "typecheck": "tsc --noEmit"
+    "test:api": "npx playwright test ./tests/api --project=chromium",
+    "test:e2e": "npx playwright test ./tests/e2e --project=chromium",
+    "test:e2e:ui": "npx playwright test --ui ./tests/e2e --project=chromium",
+    "typecheck": "tsc --noEmit",
+    "test:additional": "npx playwright test --grep @additional --project=chromium"
   },
   "dependencies": {
     "typescript": "^5.9.3"
