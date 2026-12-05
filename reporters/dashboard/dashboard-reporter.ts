@@ -5,6 +5,7 @@ import { execSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { TEST_PLAN, TEST_SETS } from "../../tests/plan/testPlan";
 
 /**
  * Custom Playwright reporter that builds a self-contained HTML test execution dashboard
@@ -86,6 +87,7 @@ class DashboardReporter implements Reporter {
 
         const tests = this.suite.allTests().map(test => this.describeTest(test, rootDir, outputDir));
         const requirements = this.loadRequirements(rootDir, tests);
+        const testSets = this.buildTestSets(tests);
 
         const data = {
             title: this.options.title ?? "Test Execution Dashboard",
@@ -110,6 +112,8 @@ class DashboardReporter implements Reporter {
             },
             categoryTaxonomy: CATEGORY_TAXONOMY,
             requirements,
+            plan: TEST_PLAN,
+            testSets,
             tests,
             playwrightReportHref: this.playwrightReportHref(rootDir, outputDir),
         };
@@ -281,6 +285,47 @@ class DashboardReporter implements Reporter {
     }
 
     /** Parses "## <id>" sections of REQUIREMENTS.md and links each to the tests that trace to it. */
+    /**
+     * Groups test cases into the test sets defined in tests/plan/testPlan.ts. A test case (one test ID)
+     * appears once per set, with one run per browser/project it executed on.
+     */
+    private buildTestSets(tests: ReturnType<DashboardReporter["describeTest"]>[]) {
+        const setOf = (t: (typeof tests)[number]) =>
+            TEST_SETS.find(s => s.file === t.file && (!s.ids || s.ids.test(t.id ?? "")));
+        const sets = [...TEST_SETS.map(s => ({ ...s, ids: undefined })), {
+            id: "TS-00", name: "Unassigned tests", file: "", technique: "",
+            objective: "Tests that do not belong to any test set in tests/plan/testPlan.ts: assign them.",
+        }];
+        return sets.map(set => {
+            const members = tests
+                .filter(t => (setOf(t)?.id ?? "TS-00") === set.id)
+                .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+            const byId = new Map<string, typeof members>();
+            for (const t of members) {
+                const key = t.id ?? t.title;
+                byId.set(key, [...(byId.get(key) ?? []), t]);
+            }
+            const cases = [...byId.values()].map(runs => {
+                const t = runs[0];
+                const scripted = runs.find(r => r.steps.some(s => s.category === "test.step")) ?? t;
+                const hasTestSteps = scripted.steps.some(s => s.category === "test.step");
+                return {
+                    id: t.id, title: t.title, requirement: t.requirement, relatedTo: t.relatedTo, scope: t.scope,
+                    module: t.module, priority: t.priority, preconditions: t.preconditions, testData: t.testData,
+                    expected: t.expected, knownIssue: t.knownIssue,
+                    layer: ["api", "ui", "framework"].find(l => t.tags.includes(l)) ?? "",
+                    categories: t.tags.filter(g => CATEGORY_TAXONOMY.includes(g)),
+                    stepsKind: hasTestSteps ? "steps" : "recorded",
+                    steps: scripted.steps
+                        .filter(s => !hasTestSteps || s.category === "test.step")
+                        .map(s => s.title),
+                    runs: runs.map(r => ({ project: r.project, key: r.key, status: r.status, durationMs: r.durationMs, actual: r.actual })),
+                };
+            });
+            return { id: set.id, name: set.name, objective: set.objective, technique: set.technique, file: set.file, cases };
+        }).filter(set => set.cases.length || set.id !== "TS-00");
+    }
+
     private loadRequirements(rootDir: string, tests: ReturnType<DashboardReporter["describeTest"]>[]) {
         const file = path.resolve(rootDir, this.options.requirementsFile ?? "REQUIREMENTS.md");
         const sections: { id: string; text: string }[] = [];

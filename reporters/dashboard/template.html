@@ -98,6 +98,31 @@
   .evidence figure { margin: 0 0 12px; }
   .evidence video { max-width: 100%; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; display: block; background: #000; }
   .matrix td.cell { text-align: center; }
+  /* ---- Test plan & test sets ---- */
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+  .toc a { text-decoration: none; }
+  .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+  .plan-grid .card { box-shadow: none; background: var(--surface-2); }
+  .plan-grid h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  .plan-grid ul { margin: 0; padding-left: 18px; } .plan-grid li { margin: 4px 0; }
+  details.plan > summary, details.set > summary, details.case > summary { list-style: none; cursor: pointer; }
+  details.plan > summary::-webkit-details-marker, details.set > summary::-webkit-details-marker, details.case > summary::-webkit-details-marker { display: none; }
+  .twisty::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+  details[open] > summary .twisty::before { transform: rotate(90deg); }
+  details.set { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 10px; }
+  details.set > summary { padding: 12px 14px; display: grid; grid-template-columns: auto 64px 1fr auto; gap: 10px; align-items: center; }
+  details.set[open] > summary { border-bottom: 1px solid var(--border); background: var(--surface-2); border-radius: 10px 10px 0 0; }
+  details.set > .set-body { padding: 12px 14px; }
+  .set-meta { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; font-size: 13px; margin-bottom: 12px; }
+  .set-meta dt { color: var(--muted); } .set-meta dd { margin: 0; }
+  details.case { border: 1px solid var(--border); border-radius: 8px; margin: 6px 0; background: var(--surface); }
+  details.case > summary { padding: 9px 12px; display: grid; grid-template-columns: auto 92px 1fr auto; gap: 10px; align-items: center; font-size: 13.5px; }
+  details.case[open] > summary { border-bottom: 1px dashed var(--border); }
+  details.case > .case-body { padding: 12px 14px 14px 34px; }
+  .case-body ol { margin: 0; padding-left: 20px; } .case-body ol li { margin: 3px 0; }
+  .runs { display: grid; gap: 6px; }
+  .runs div { display: grid; grid-template-columns: 90px auto 1fr; gap: 8px; align-items: start; }
+  .set-counts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .matrix td.mono { white-space: nowrap; }
   .evidence figcaption { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
   .empty { padding: 24px; text-align: center; color: var(--muted); }
@@ -129,6 +154,8 @@
   const statusColor = { 'passed': '--pass', 'failed': '--fail', 'flaky': '--flaky', 'skipped': '--skip', 'not run': '--skip', 'known defect': '--known' };
 
   const tests = DATA.tests;
+  const tagCount = tag => tests.filter(t => t.tags.includes(tag)).length;
+  const kv = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
   const count = st => tests.filter(t => t.status === st).length;
   const totals = { total: tests.length, passed: count('passed'), failed: count('failed'), flaky: count('flaky'), skipped: count('skipped'), notRun: count('not run'), known: count('known defect') };
   const executed = totals.passed + totals.failed + totals.flaky + totals.known;
@@ -182,6 +209,77 @@
       ${kpi('Schema drift', drift, drift ? 'API contract changed vs baseline' : 'responses match baselines', drift ? 'fail' : 'pass')}
     </section>`;
 
+  // ---------- Test plan & test sets (first in the report) ----------
+  const plan = DATA.plan;
+  const sets = DATA.testSets ?? [];
+  const caseCount = sets.reduce((n, s) => n + s.cases.length, 0);
+  const toc = `<nav class="toc">
+    <a class="chip" href="#sec-plan">1. Test plan</a><a class="chip" href="#sec-sets">2. Test sets (${sets.length})</a>
+    <a class="chip" href="#sec-dashboard">3. Execution dashboard</a><a class="chip" href="#sec-results">4. Test results</a></nav>`;
+  const planHtml = plan ? `<section class="card" id="sec-plan"><details class="plan" open>
+      <summary><h2 style="margin:0"><span class="twisty"></span>1. ${esc(plan.title)} <span class="muted" style="font-weight:400">v${esc(plan.version)}</span></h2></summary>
+      <p style="margin:12px 0 0">${esc(plan.objective)}</p>
+      <div class="plan-grid">
+        <div class="card"><h3>This run</h3><ul>
+          <li>${sets.length} test sets · ${caseCount} test cases · ${tests.length} executions</li>
+          <li>Layers: ${tagCount('api')} API, ${new Set(tests.filter(t => t.tags.includes('ui')).map(t => t.id)).size} UI (× ${browsers.length || 1} browsers), ${tagCount('framework')} framework</li>
+          <li>Browsers: ${esc(browsers.join(', ') || '—')}</li>
+          <li>Requirements covered: ${reqCovered}/${reqs.length}</li>
+          <li>Environment: <span class="mono">${esc(env.baseURL ?? '—')}</span></li>
+        </ul></div>
+        ${plan.sections.map(sec => `<div class="card"><h3>${esc(sec.title)}</h3><ul>${sec.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}
+      </div></details></section>` : '';
+
+  const runPills = runs => runs.map(r => `<span class="pill ${cls(r.status)}" title="${esc(r.project)}: ${esc(r.status)}">${esc(browsers.includes(r.project) ? r.project : r.status)}</span>`).join(' ');
+  const statusCounts = cases => {
+    const c = {};
+    cases.forEach(tc => tc.runs.forEach(r => c[r.status] = (c[r.status] ?? 0) + 1));
+    return Object.entries(c).sort((a, b) => severity.indexOf(a[0]) - severity.indexOf(b[0]))
+      .map(([st, n]) => `<span class="pill ${cls(st)}">${n} ${esc(st)}</span>`).join('');
+  };
+  const caseHtml = tc => `<details class="case" data-case="${esc(tc.id)}">
+      <summary><span class="twisty"></span><span class="mono">${esc(tc.id ?? '—')}</span>
+        <span>${esc(tc.title)}${tc.priority ? ` <span class="muted" style="font-size:12px">· <span class="prio-${esc(tc.priority)}">${esc(tc.priority)}</span> · ${esc(tc.layer.toUpperCase())}</span>` : ''}</span>
+        <span>${runPills(tc.runs)}</span></summary>
+      <div class="case-body"><dl class="kv">
+        ${kv('Test case ID', `<span class="mono">${esc(tc.id ?? '—')}</span>`)}
+        ${kv('Scenario', esc(tc.title))}
+        ${kv('Requirement', tc.requirement ? esc(tc.requirement) : tc.relatedTo ? `Additional coverage · ${esc(tc.relatedTo)}` : '')}
+        ${kv('Module', esc(tc.module))}
+        ${kv('Type', `${esc(tc.layer.toUpperCase())} · ${tc.categories.map(g => `<span class="tag">${esc(g)}</span>`).join('')}`)}
+        ${kv('Priority', tc.priority ? `<span class="prio-${esc(tc.priority)}">${esc(tc.priority)}</span>` : '')}
+        ${kv('Preconditions', esc(tc.preconditions))}
+        ${kv('Test data', `<span class="mono" style="white-space:pre-wrap">${esc(tc.testData)}</span>`)}
+        ${kv(tc.stepsKind === 'steps' ? 'Test steps' : 'Actions &amp; checks (recorded)', tc.steps.length ? `<ol>${tc.steps.map(st => `<li>${esc(st)}</li>`).join('')}</ol>` : '<span class="muted">—</span>')}
+        ${kv('Expected result', esc(tc.expected))}
+        ${kv('Known defect', tc.knownIssue ? `<span style="color:var(--known)">${esc(tc.knownIssue)}</span>` : '')}
+        ${kv('Actual result', `<div class="runs">${tc.runs.map(r => `<div><span class="mono">${esc(r.project)}</span>
+            <a href="#t-${esc(r.key)}" data-open="${esc(r.key)}" title="Open execution details"><span class="pill ${cls(r.status)}">${esc(r.status)}</span></a>
+            <span>${esc(r.actual)} <span class="muted mono">(${fmtMs(r.durationMs)})</span></span></div>`).join('')}</div>`)}
+      </dl></div></details>`;
+  const setsHtml = `<section class="card" id="sec-sets">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h2 style="margin:0">2. Test sets</h2>
+        <div class="filters" style="margin:0">
+          <button class="chip" data-expand="sets">Expand sets</button>
+          <button class="chip" data-expand="all">Expand all test cases</button>
+          <button class="chip" data-expand="none">Collapse all</button>
+        </div></div>
+      <p class="muted" style="margin:8px 0 12px;font-size:13px">Click a test set to see its test cases; click a test case for its scenario, test data, steps, expected and actual results. Status pills link to the execution details.</p>
+      ${sets.map(set => `<details class="set" id="set-${esc(set.id)}">
+        <summary><span class="twisty"></span><span class="mono">${esc(set.id)}</span>
+          <span><b>${esc(set.name)}</b> <span class="muted">· ${set.cases.length} test case${set.cases.length === 1 ? '' : 's'}</span></span>
+          <span class="set-counts">${statusCounts(set.cases)}</span></summary>
+        <div class="set-body">
+          <dl class="set-meta">
+            <dt>Objective</dt><dd>${esc(set.objective)}</dd>
+            ${set.technique ? `<dt>Design</dt><dd>${esc(set.technique)}</dd>` : ''}
+            ${set.file ? `<dt>Spec file</dt><dd class="mono">${esc(set.file)}</dd>` : ''}
+          </dl>
+          ${set.cases.map(caseHtml).join('')}
+        </div></details>`).join('')}
+    </section>`;
+
   // ---------- Charts ----------
   function donut() {
     const parts = ['passed', 'failed', 'flaky', 'known defect', 'skipped', 'not run'].map(s => ({ s, n: count(s) })).filter(p => p.n);
@@ -211,7 +309,6 @@
       <span class="num">${r.value === 0 && r.zeroText ? r.zeroText : fmt(r.value)}</span></div>`).join('');
   }
 
-  const tagCount = tag => tests.filter(t => t.tags.includes(tag)).length;
   const layerRows = [{ label: 'API', value: tagCount('api') }, { label: 'UI / E2E (all browsers)', value: tagCount('ui') }, { label: 'Framework self-tests', value: tagCount('framework') }];
   const prioRows = ['Critical', 'High', 'Medium', 'Low'].map(p => ({ label: p, value: tests.filter(t => t.priority === p).length }));
   const categoryRows = DATA.categoryTaxonomy.map(c => ({ label: c, value: tagCount(c), zeroText: 'gap' }));
@@ -289,7 +386,7 @@
   // ---------- Test results ----------
   const statuses = ['all', 'passed', 'failed', 'flaky', 'known defect', 'skipped'];
   const modules = [...new Set(tests.map(t => t.module).filter(Boolean))];
-  const resultsShell = `<section><div class="card"><h2>Test results</h2>
+  const resultsShell = `<section id="sec-results"><div class="card"><h2>4. Test results</h2>
     <div class="filters">
       ${statuses.map(s => `<button class="chip" data-status="${s}" aria-pressed="${s === 'all'}">${s[0].toUpperCase() + s.slice(1)}${s === 'all' ? '' : ` (${count(s)})`}</button>`).join('')}
       <select id="f-layer" aria-label="Layer"><option value="">All layers</option><option value="api">API</option><option value="ui">UI</option><option value="framework">Framework</option></select>
@@ -299,7 +396,6 @@
     </div>
     <div id="results"></div></div></section>`;
 
-  const kv = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
   function testCard(t) {
     const steps = t.steps.length ? `<div class="steps"><h2>Steps</h2><ol>${t.steps.map(s =>
       `<li class="${s.failed ? 'failed' : ''}"><span>${s.failed ? '✗ ' : ''}${esc(s.title)}${s.assertions && s.category === 'test.step' ? ` <span class="muted">(${s.assertions} assertion${s.assertions > 1 ? 's' : ''})</span>` : ''}</span><span class="muted mono">${fmtMs(s.durationMs)}</span></li>`).join('')}</ol></div>` : '';
@@ -364,7 +460,7 @@
   const footer = `<footer>Generated from real Playwright results by <span class="mono">reporters/dashboard/dashboard-reporter.ts</span>
     ${DATA.playwrightReportHref ? ` · <a href="${esc(DATA.playwrightReportHref)}">Open the Playwright HTML report</a> (traces)` : ''}</footer>`;
 
-  app.innerHTML = header + kpis + charts + insightsHtml + trace + matrix + resultsShell + envHtml + footer;
+  app.innerHTML = header + toc + planHtml + setsHtml + `<h2 id="sec-dashboard" style="margin:28px 0 12px">3. Execution dashboard</h2>` + kpis + charts + insightsHtml + trace + matrix + resultsShell + envHtml + footer;
 
   // ---------- Filtering ----------
   const state = { status: 'all', layer: '', project: '', module: '', q: '' };
@@ -398,6 +494,11 @@
     const el = document.getElementById(`t-${id}`);
     if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); }
   });
+  app.querySelectorAll('[data-expand]').forEach(b => b.addEventListener('click', () => {
+    const mode = b.dataset.expand;
+    app.querySelectorAll('#sec-sets details.set').forEach(d => d.open = mode !== 'none');
+    app.querySelectorAll('#sec-sets details.case').forEach(d => d.open = mode === 'all');
+  }));
   renderResults();
   // Failed tests open by default so the failure reason is visible immediately.
   resultsEl.querySelectorAll('details[data-status="failed"]').forEach(d => d.open = true);

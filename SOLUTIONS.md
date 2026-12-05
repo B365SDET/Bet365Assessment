@@ -40,6 +40,8 @@ The folder is self-contained: screenshots, video recordings and traces are copie
 
 | Section | What it shows (all derived from the run) |
 |---|---|
+| 1. Test plan | Objective, scope in/out, approach, test data, entry/exit criteria, risks, defect management, deliverables (authored in [tests/plan/testPlan.ts](./tests/plan/testPlan.ts)) plus live counts for this run |
+| 2. Test sets | 11 collapsible test sets (TS-01..TS-11), each with objective, design technique and spec file. Expanding a set lists its test cases; expanding a case shows scenario, requirement, type, priority, preconditions, test data, steps, expected result and the actual result per browser (linked to the execution details). Expand/collapse-all buttons. |
 | KPIs | Total / passed / failed / flaky / known defects / skipped, pass rate, requirements, browsers, **self-heals**, **API retries**, **schema drift** |
 | Charts | Status distribution, API / UI / framework split, priority mix, coverage per test category (gaps flagged), slowest 10 tests |
 | Quality insights | Failures, known defects, flaky tests, likely environment issues (5xx during a failed attempt), **self-heals and AI locator suggestions, API retries, schema drift, missing baselines**, uncovered requirements, untraced tests, category gaps |
