@@ -1,7 +1,7 @@
 import { test, expect, APIResponse } from "@playwright/test";
 import { randomUUID } from "crypto";
 import { meta } from "../support/testMeta";
-import { apiGet, apiRequest } from "../support/apiEvidence";
+import { apiGet, apiRequest } from "../support/apiClient";
 import { API_BASE_URL } from "../support/apiConfig";
 
 /**
@@ -25,7 +25,7 @@ async function expectApiError(response: APIResponse, responseCode: number, messa
 }
 
 async function searchProducts(request: Parameters<typeof apiGet>[0], term: string) {
-    const response = await apiRequest(request, "POST", `${API_BASE_URL}/searchProduct`, { form: { search_product: term } });
+    const response = await apiRequest(request, "POST", `${API_BASE_URL}/searchProduct`, { form: { search_product: term }, idempotent: true });
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(body.responseCode).toBe(200);

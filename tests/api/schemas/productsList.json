@@ -1,0 +1,35 @@
+{
+  "products": [
+    "array"
+  ],
+  "products[]": [
+    "object"
+  ],
+  "products[].brand": [
+    "string"
+  ],
+  "products[].category": [
+    "object"
+  ],
+  "products[].category.category": [
+    "string"
+  ],
+  "products[].category.usertype": [
+    "object"
+  ],
+  "products[].category.usertype.usertype": [
+    "string"
+  ],
+  "products[].id": [
+    "number"
+  ],
+  "products[].name": [
+    "string"
+  ],
+  "products[].price": [
+    "string"
+  ],
+  "responseCode": [
+    "number"
+  ]
+}

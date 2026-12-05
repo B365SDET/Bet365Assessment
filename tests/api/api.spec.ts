@@ -1,6 +1,6 @@
 import { test, expect, APIResponse } from "@playwright/test";
 import { meta } from "../support/testMeta";
-import { apiGet } from "../support/apiEvidence";
+import { apiGet } from "../support/apiClient";
 import { API_BASE_URL } from "../support/apiConfig";
 
 // Scoped to the API tests only (previously set globally, which also affected E2E browser requests).
@@ -36,7 +36,7 @@ test("productsList returns the expected product categories", meta({
 }), async ({ request }) => {
     const expectedCategories = ["Tops", "Tshirts", "Dress", "Tops & Shirts", "Jeans", "Saree"];
 
-    const response = await apiGet(request, `${API_BASE_URL}/productsList`);
+    const response = await apiGet(request, `${API_BASE_URL}/productsList`, undefined, { schema: "productsList" });
     const { products } = await expectSuccessfulResponse(response);
     expect(products.length).toBeGreaterThan(0);
 
@@ -85,7 +85,7 @@ test.describe("GET endpoints return 200", () => {
             testData: `GET /api${endpoint.path}${params ? ` with ${new URLSearchParams(params)}` : ""}`,
             expected: "HTTP 200 and body responseCode 200",
         }), async ({ request }) => {
-            const response = await apiGet(request, `${API_BASE_URL}${endpoint.path}`, params);
+            const response = await apiGet(request, `${API_BASE_URL}${endpoint.path}`, params, { schema: endpoint.name });
             await expectSuccessfulResponse(response);
         });
     }

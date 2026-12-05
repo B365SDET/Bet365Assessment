@@ -1,6 +1,5 @@
 import { test, expect } from '../fixtures';
-import { HomePage } from '../pageObjects/HomePage';
-import { CartPage, parsePrice } from '../pageObjects/CartPage';
+import { parsePrice } from '../support/price';
 import { meta } from '../support/testMeta';
 
 /**
@@ -21,16 +20,14 @@ test('adding the same product twice increments quantity and total', meta({
   preconditions: 'Fresh browser session (empty cart); third-party ad hosts are blocked',
   testData: `Product: "${PRODUCT}", added twice from the home page`,
   expected: 'Cart has ONE row for the product (not two) with quantity 2 and total = 2 × listed price',
-}), async ({ page }) => {
-  const homePage = new HomePage(page);
-  const cartPage = new CartPage(page);
+}), async ({ homePage, cartPage }) => {
   let unitPrice = 0;
 
   await test.step('Add the same product to the cart twice', async () => {
     await homePage.goto();
-    unitPrice = parsePrice(await homePage.productCardPrice(PRODUCT));
-    await (await homePage.addProductToCart(PRODUCT)).continueShopping();
-    await homePage.addProductToCart(PRODUCT);
+    unitPrice = await homePage.product(PRODUCT).price();
+    await (await homePage.product(PRODUCT).addToCart()).continueShopping();
+    await homePage.product(PRODUCT).addToCart();
   });
 
   await test.step('Cart shows one row with quantity 2 and doubled total', async () => {
@@ -52,8 +49,7 @@ test('a new session starts with an empty cart', meta({
   preconditions: 'Fresh browser session with nothing added',
   testData: 'None',
   expected: 'Cart page shows "Cart is empty!" and no product rows',
-}), async ({ page }) => {
-  const cartPage = new CartPage(page);
+}), async ({ cartPage }) => {
   await cartPage.goto();
   await expect(cartPage.emptyCartMessage).toBeVisible();
   await expect(cartPage.emptyCartMessage).toContainText('Cart is empty!');
@@ -69,18 +65,15 @@ test('removing the only product empties the cart', meta({
   preconditions: 'Fresh browser session; third-party ad hosts are blocked',
   testData: `Product: "${PRODUCT}"`,
   expected: 'After removing the only product its row disappears and "Cart is empty!" is shown',
-}), async ({ page }) => {
-  const homePage = new HomePage(page);
-  const cartPage = new CartPage(page);
-
+}), async ({ homePage, cartPage }) => {
   await test.step('Add one product and open the cart', async () => {
     await homePage.goto();
-    await (await homePage.addProductToCart(PRODUCT)).viewCart();
+    await (await homePage.product(PRODUCT).addToCart()).viewCart();
     await expect(cartPage.row(PRODUCT).root).toHaveCount(1);
   });
 
   await test.step('Remove it: row disappears and the empty-cart message is shown', async () => {
-    await cartPage.removeProduct(PRODUCT);
+    await cartPage.row(PRODUCT).remove();
     await expect(cartPage.rows).toHaveCount(0);
     await expect(cartPage.emptyCartMessage).toBeVisible();
   });

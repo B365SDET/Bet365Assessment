@@ -1,20 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// import dotenv from 'dotenv';
-// import path from 'path';
-// dotenv.config({ path: path.resolve(__dirname, '.env') });
-
-/**
+ * Projects:
+ *  - api        API tests (tests/api): run once; HTTP has no browser, so running them per browser
+ *               would only triple the time and the load on the shared site.
+ *  - framework  Self-tests of the framework (self-healing, retry, schema drift, data sources).
+ *  - chromium / firefox / webkit   UI tests (tests/e2e) on all three browser engines.
+ *
+ * All projects run in parallel (fullyParallel + one worker per CPU locally, 2 on CI): every test
+ * gets its own browser context, so there is no shared state between tests.
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
   testDir: './tests',
   testMatch: /.*\.spec\.ts/,
-  /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
@@ -22,73 +21,31 @@ export default defineConfig({
      tests/fixtures.ts). Retries do not hide problems: a test that only passes on retry is
      reported as "flaky" (with the failed attempt's evidence) in both HTML reports. */
   retries: 1,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
+  /* Parallel locally (one worker per CPU core); 2 on CI to stay gentle with the shared public site. */
+  workers: process.env.CI ? 2 : undefined,
   reporter: [
     ['list'],
     ['html', { open: 'never' }],
-    /* Custom dashboard built from the real run results: KPIs, requirement traceability,
-       category coverage, steps, failure reasons and evidence. Output: dashboard-report/index.html */
+    /* Custom dashboard built from the real run results: KPIs, traceability, browser matrix,
+       self-heal / retry / schema-drift insights, steps, screenshots, videos and traces.
+       Output: dashboard-report/index.html */
     ['./reporters/dashboard/dashboard-reporter.ts', { outputFile: 'dashboard-report/index.html' }],
   ],
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
-    /* Base URL to use in actions like `await page.goto('')`. */
     baseURL: process.env.BASE_URL ?? 'https://automationexercise.com',
-
-    /* Keep the trace only for failed tests, so failures are debuggable locally without a retry.
-       See https://playwright.dev/docs/trace-viewer */
-    trace: 'retain-on-failure',
-    /* Final-state screenshot for every UI test, so passing tests also have execution evidence
-       in the reports (API tests attach their request/response instead). */
+    /* Evidence for every UI test, passed or failed: a final-state screenshot and a video recording.
+       Traces (DOM snapshots, network, console) are kept for failed tests. API tests attach their
+       request/response exchange instead. */
     screenshot: 'on',
-    /* NOTE: the `Accept: application/json` header was moved from here into the API spec:
-       set globally it was also sent with every browser navigation in the E2E tests. */
+    video: 'on',
+    trace: 'retain-on-failure',
   },
 
-  /* Configure projects for major browsers */
   projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-
-    // {
-    //   name: 'webkit',
-    //   use: { ...devices['Desktop Safari'] },
-    // },
-
-    /* Test against mobile viewports. */
-    // {
-    //   name: 'Mobile Chrome',
-    //   use: { ...devices['Pixel 5'] },
-    // },
-    // {
-    //   name: 'Mobile Safari',
-    //   use: { ...devices['iPhone 12'] },
-    // },
-
-    /* Test against branded browsers. */
-    // {
-    //   name: 'Microsoft Edge',
-    //   use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    // },
-    // {
-    //   name: 'Google Chrome',
-    //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    // },
+    { name: 'api', testDir: './tests/api' },
+    { name: 'framework', testDir: './tests/framework', use: { ...devices['Desktop Chrome'], video: 'off' } },
+    { name: 'chromium', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', testDir: './tests/e2e', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testDir: './tests/e2e', use: { ...devices['Desktop Safari'] } },
   ],
-
-  /* Run your local dev server before starting the tests */
-  // webServer: {
-  //   command: 'npm run start',
-  //   url: 'http://localhost:3000',
-  //   reuseExistingServer: !process.env.CI,
-  // },
 });

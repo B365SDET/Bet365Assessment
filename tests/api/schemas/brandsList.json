@@ -1,0 +1,17 @@
+{
+  "brands": [
+    "array"
+  ],
+  "brands[]": [
+    "object"
+  ],
+  "brands[].brand": [
+    "string"
+  ],
+  "brands[].id": [
+    "number"
+  ],
+  "responseCode": [
+    "number"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "responseCode": [
+    "number"
+  ],
+  "user": [
+    "object"
+  ],
+  "user.address1": [
+    "string"
+  ],
+  "user.address2": [
+    "string"
+  ],
+  "user.birth_day": [
+    "string"
+  ],
+  "user.birth_month": [
+    "string"
+  ],
+  "user.birth_year": [
+    "string"
+  ],
+  "user.city": [
+    "string"
+  ],
+  "user.company": [
+    "string"
+  ],
+  "user.country": [
+    "string"
+  ],
+  "user.email": [
+    "string"
+  ],
+  "user.first_name": [
+    "string"
+  ],
+  "user.id": [
+    "number"
+  ],
+  "user.last_name": [
+    "string"
+  ],
+  "user.name": [
+    "string"
+  ],
+  "user.state": [
+    "string"
+  ],
+  "user.title": [
+    "string"
+  ],
+  "user.zipcode": [
+    "string"
+  ]
+}

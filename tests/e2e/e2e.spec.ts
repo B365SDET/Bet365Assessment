@@ -1,6 +1,4 @@
 import { test, expect } from '../fixtures';
-import { HomePage } from '../pageObjects/HomePage';
-import { CartPage } from '../pageObjects/CartPage';
 import { meta } from '../support/testMeta';
 
 // 1.3 FIXED
@@ -16,8 +14,8 @@ import { meta } from '../support/testMeta';
 // Stability improvements:
 //  - Web-first assertions (`toHaveCount`, `toHaveText`, `toBeVisible`) auto-retry, instead of
 //    snapshotting elements with `.all()` and asserting on stale values.
-//  - expandCategory() waits for the collapse animation to finish before asserting.
-//  - Selectors live in a page object exposing Locators, with relative navigation via baseURL.
+//  - categories.expand() waits for the collapse animation to finish before asserting.
+//  - Page objects (tests/pages) are injected by fixtures; locators self-heal via ordered fallbacks.
 test('Mens category has the expected clothing categories', meta({
   id: 'TC-UI-01',
   requirement: '1.3',
@@ -28,19 +26,17 @@ test('Mens category has the expected clothing categories', meta({
   preconditions: 'Site is reachable; third-party ad hosts are blocked (tests/fixtures.ts)',
   testData: 'Category: Men',
   expected: 'After expanding "Men", exactly the sub-categories TShirts and Jeans are listed, in that order, and are visible',
-}), async ({ page }) => {
-  const homePage = new HomePage(page);
-
+}), async ({ homePage }) => {
   await test.step('Open the home page', async () => {
     await homePage.goto();
   });
 
   await test.step('Expand the Men category', async () => {
-    await homePage.expandCategory('Men');
+    await homePage.categories.expand('Men');
   });
 
   await test.step('Men sub-categories are TShirts and Jeans, and visible', async () => {
-    const menSubCategories = homePage.subCategoryLinks('Men');
+    const menSubCategories = homePage.categories.subCategoryLinks('Men');
     // Exact, ordered match on the rendered text the user sees; case-insensitive because the
     // site renders labels in upper case via CSS while the requirement lists "TShirts".
     await expect(menSubCategories).toHaveText(['TShirts', 'Jeans'], { ignoreCase: true, useInnerText: true });
@@ -65,18 +61,16 @@ test('A user can successfully add an item to their cart', meta({
   preconditions: 'Site is reachable; fresh browser session (empty cart); third-party ad hosts are blocked',
   testData: 'Product: "Blue Top" (price read from the product listing at runtime)',
   expected: 'Confirmation modal shows "Added!"; cart has exactly 1 row with the product name, the listed price, quantity 1 and a matching total; item persists after reloading the cart',
-}), async ({ page }) => {
+}), async ({ page, homePage, cartPage }) => {
   const productName = 'Blue Top';
-  const homePage = new HomePage(page);
-  const cartPage = new CartPage(page);
   let listedPrice = '';
 
   await test.step('Add the product to the cart from the home page', async () => {
     await homePage.goto();
-    listedPrice = await homePage.productCardPrice(productName);
+    listedPrice = await homePage.product(productName).priceText();
     expect(listedPrice).toMatch(/^Rs\. \d+$/);
 
-    const modal = await homePage.addProductToCart(productName);
+    const modal = await homePage.product(productName).addToCart();
     await expect(modal.title).toHaveText('Added!');
     await expect(modal.message).toHaveText('Your product has been added to cart.');
 

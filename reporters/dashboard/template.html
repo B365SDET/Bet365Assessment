@@ -96,6 +96,9 @@
   pre.error { border-color: var(--fail); color: var(--fail); }
   .evidence img { max-width: 100%; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; display: block; }
   .evidence figure { margin: 0 0 12px; }
+  .evidence video { max-width: 100%; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; display: block; background: #000; }
+  .matrix td.cell { text-align: center; }
+  .matrix td.mono { white-space: nowrap; }
   .evidence figcaption { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
   .empty { padding: 24px; text-align: center; color: var(--muted); }
   footer { margin-top: 32px; font-size: 12px; color: var(--muted); text-align: center; }
@@ -134,6 +137,18 @@
   const reqPassing = reqs.filter(r => r.coverage === 'passing').length;
   const runStatus = DATA.run.status === 'passed' ? 'passed' : DATA.run.status;
   const env = DATA.environment;
+  const browsers = env.projects.filter(p => tests.some(t => t.project === p && t.tags.includes('ui')));
+  const label = t => `${t.id ?? t.title}${browsers.includes(t.project) ? ` [${t.project}]` : ''}`;
+  // Worst status wins when one test case ran on several browsers.
+  const severity = ['failed', 'flaky', 'known defect', 'passed', 'skipped', 'not run'];
+  const worst = list => list.map(t => t.status).sort((a, b) => severity.indexOf(a) - severity.indexOf(b))[0];
+  const groupById = {};
+  tests.forEach(t => (groupById[t.id ?? t.title] ??= []).push(t));
+  const sum = f => tests.reduce((n, t) => n + (t[f]?.length ?? 0), 0);
+  const productTests = tests.filter(t => !t.tags.includes('framework'));
+  const heals = productTests.reduce((n, t) => n + t.selfHeals.length, 0);
+  const retries = sum('apiRetries');
+  const drift = sum('schemaDrift');
 
   // ---------- Header + KPIs ----------
   const header = `
@@ -161,6 +176,10 @@
       ${kpi('Skipped', totals.skipped + totals.notRun, totals.notRun ? `${totals.notRun} not run` : 'not executed')}
       ${kpi('Pass rate', `${pct(totals.passed, executed)}%`, totals.known ? 'of executed; known defects count as not passed' : 'of executed tests', totals.failed ? 'fail' : 'pass')}
       ${kpi('Requirements', `${reqPassing}/${reqs.length}`, `passing · ${reqCovered}/${reqs.length} covered`)}
+      ${kpi('Browsers', browsers.length, esc(browsers.join(' · ') || 'none'))}
+      ${kpi('Self-heals', heals, heals ? 'fallback locator used: update page objects' : 'all primary locators worked', heals ? 'flaky' : 'pass')}
+      ${kpi('API retries', retries, retries ? 'transient errors recovered/failed' : 'no transient API errors', retries ? 'flaky' : 'pass')}
+      ${kpi('Schema drift', drift, drift ? 'API contract changed vs baseline' : 'responses match baselines', drift ? 'fail' : 'pass')}
     </section>`;
 
   // ---------- Charts ----------
@@ -193,11 +212,11 @@
   }
 
   const tagCount = tag => tests.filter(t => t.tags.includes(tag)).length;
-  const layerRows = [{ label: 'API', value: tagCount('api') }, { label: 'UI / E2E', value: tagCount('ui') }];
+  const layerRows = [{ label: 'API', value: tagCount('api') }, { label: 'UI / E2E (all browsers)', value: tagCount('ui') }, { label: 'Framework self-tests', value: tagCount('framework') }];
   const prioRows = ['Critical', 'High', 'Medium', 'Low'].map(p => ({ label: p, value: tests.filter(t => t.priority === p).length }));
   const categoryRows = DATA.categoryTaxonomy.map(c => ({ label: c, value: tagCount(c), zeroText: 'gap' }));
-  const durationRows = [...tests].sort((a, b) => b.durationMs - a.durationMs)
-    .map(t => ({ label: t.id ?? t.title, title: t.title, value: t.durationMs, color: css(statusColor[t.status]) }));
+  const durationRows = [...tests].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10)
+    .map(t => ({ label: label(t), title: t.title, value: t.durationMs, color: css(statusColor[t.status]) }));
 
   const charts = `
     <section class="grid-2">
@@ -205,47 +224,67 @@
       <div class="card"><h2>Test layer &amp; priority</h2>${bars(layerRows)}<div style="height:10px"></div>${bars(prioRows)}</div>
       <div class="card"><h2>Coverage by test category</h2>${bars(categoryRows)}
         <div class="sub muted" style="margin-top:8px;font-size:12px">Categories with no tests are flagged as gaps. A test can belong to several categories.</div></div>
-      <div class="card"><h2>Duration per test</h2>${bars(durationRows, { fmt: fmtMs })}
+      <div class="card"><h2>Slowest 10 tests</h2>${bars(durationRows, { fmt: fmtMs })}
         <div class="sub muted" style="margin-top:8px;font-size:12px">Bar colour shows the test's status.</div></div>
     </section>`;
 
   // ---------- Insights (derived from the data) ----------
   const insights = [];
-  tests.filter(t => t.status === 'failed').forEach(t => insights.push(['high', `${t.id ?? t.title} failed${t.requirement ? ` (requirement ${t.requirement})` : ''}: ${t.actual}`]));
-  tests.filter(t => t.status === 'known defect').forEach(t => insights.push(['defect', `${t.id}: ${t.knownIssue}`]));
-  tests.filter(t => t.status === 'flaky').forEach(t => insights.push(['medium', `${t.id ?? t.title} is flaky: ${t.actual}`]));
-  tests.filter(t => t.environmentIssues?.length).forEach(t => insights.push(['environment', `${t.id ?? t.title} (${t.status}): likely environment issue, not a product defect. ${t.environmentIssues.join(' | ')}`]));
+  tests.filter(t => t.status === 'failed').forEach(t => insights.push(['high', `${label(t)} failed${t.requirement ? ` (requirement ${t.requirement})` : ''}: ${t.actual}`]));
+  tests.filter(t => t.status === 'known defect').forEach(t => insights.push(['defect', `${label(t)}: ${t.knownIssue}`]));
+  tests.filter(t => t.status === 'flaky').forEach(t => insights.push(['medium', `${label(t)} is flaky: ${t.actual}`]));
+  tests.filter(t => t.environmentIssues?.length).forEach(t => insights.push(['environment', `${label(t)} (${t.status}): likely environment issue, not a product defect. ${t.environmentIssues.join(' | ')}`]));
+  productTests.filter(t => t.selfHeals.length).forEach(t => insights.push(['medium', `${label(t)} self-healed: ${t.selfHeals.join(' | ')}`]));
+  tests.filter(t => t.aiSuggestions.length).forEach(t => insights.push(['medium', `${label(t)} AI locator suggestion (not applied): ${t.aiSuggestions.join(' | ')}`]));
+  productTests.filter(t => t.apiRetries.length).forEach(t => insights.push(['environment', `${label(t)} needed API retries: ${t.apiRetries.join(' | ')}`]));
+  tests.filter(t => t.schemaDrift.length).forEach(t => insights.push(['high', `${label(t)} API schema drift: ${t.schemaDrift.join(' | ')}`]));
+  tests.filter(t => t.schemaBaselineMissing.length).forEach(t => insights.push(['info', `${label(t)}: ${t.schemaBaselineMissing.join(' | ')}`]));
   reqs.filter(r => r.coverage === 'not covered').forEach(r => insights.push(['high', `Requirement ${r.id} has no automated test.`]));
   const untraced = tests.filter(t => !t.id || (t.scope !== 'additional' && !t.requirement));
   if (untraced.length) insights.push(['medium', `${untraced.length} test(s) have no test ID / requirement link: ${untraced.map(t => t.title).join('; ')}`]);
   const gaps = categoryRows.filter(r => r.value === 0).map(r => r.label);
   if (gaps.length) insights.push(['info', `No tests in categories: ${gaps.join(', ')}. Current coverage is ${tagCount('positive') === tests.length ? 'entirely positive (happy-path)' : 'mixed'}.`]);
   const slowest = durationRows[0];
-  if (slowest) insights.push(['info', `Slowest test: ${slowest.title} (${fmtMs(slowest.value)}).`]);
-  if (!insights.some(i => ['high', 'medium', 'defect', 'environment'].includes(i[0]))) insights.unshift(['ok', `All ${executed} executed tests passed and every requirement is covered by a passing test.`]);
+  if (slowest) insights.push(['info', `Slowest test: ${slowest.label}: ${slowest.title} (${fmtMs(slowest.value)}).`]);
+  if (!insights.some(i => ['high', 'medium', 'defect', 'environment'].includes(i[0]))) insights.unshift(['ok', `All ${executed} executed tests passed${browsers.length > 1 ? ` on ${browsers.join(', ')}` : ''}, no self-heals or API retries were needed, and every requirement is covered by a passing test.`]);
   const insightsHtml = `<section class="card insights"><h2>Quality insights</h2><ul>${insights.map(([sev, txt]) =>
     `<li><span class="sev ${sev}">${sev === 'ok' ? 'OK' : sev === 'defect' ? 'known defect' : sev}</span>${esc(txt)}</li>`).join('')}</ul></section>`;
 
   // ---------- Traceability ----------
-  const byId = Object.fromEntries(tests.map(t => [t.id ?? t.title, t]));
+  const pills = id => (groupById[id] ?? []).map(t => `<span class="pill ${cls(t.status)}" title="${esc(t.project)}">${esc(browsers.includes(t.project) ? t.project : t.status)}</span>`).join(' ');
+  const firstKey = id => groupById[id]?.[0]?.key ?? id;
   const trace = `<section class="card"><h2>Requirement traceability</h2><div class="table-wrap"><table>
     <thead><tr><th>Req</th><th>Requirement</th><th>Tests</th><th>Coverage</th></tr></thead><tbody>
     ${reqs.map(r => `<tr><td class="mono">${esc(r.id)}</td><td class="req-text">${esc(r.text)}</td>
-      <td>${r.testIds.length ? r.testIds.map(id => `<div><a href="#t-${esc(id)}" data-open="${esc(id)}" class="mono">${esc(id)}</a> <span class="pill ${cls(byId[id]?.status ?? '')}">${esc(byId[id]?.status ?? '')}</span></div>`).join('') : '<span class="muted">—</span>'}</td>
+      <td>${r.testIds.length ? r.testIds.map(id => `<div><a href="#t-${esc(firstKey(id))}" data-open="${esc(firstKey(id))}" class="mono">${esc(id)}</a> ${pills(id)}</div>`).join('') : '<span class="muted">—</span>'}</td>
       <td><span class="pill ${cls(r.coverage)}">${esc(r.coverage)}</span></td></tr>`).join('')}
     </tbody></table></div>
     ${(() => {
-      const extra = tests.filter(t => t.scope === 'additional');
+      const extra = Object.values(groupById).map(g => g[0]).filter(t => t.scope === 'additional');
       if (!extra.length) return '';
       return `<h2 style="margin-top:20px">Additional coverage (beyond REQUIREMENTS.md)</h2>
       <div class="table-wrap"><table><thead><tr><th>Test</th><th>Scenario</th><th>Related to</th><th>Categories</th><th>Status</th></tr></thead><tbody>
-      ${extra.map(t => `<tr><td><a href="#t-${esc(t.id)}" data-open="${esc(t.id)}" class="mono">${esc(t.id)}</a></td><td>${esc(t.title)}</td>
+      ${extra.map(t => `<tr><td><a href="#t-${esc(t.key)}" data-open="${esc(t.key)}" class="mono">${esc(t.id)}</a></td><td>${esc(t.title)}</td>
         <td class="muted">${esc(t.relatedTo ?? '')}</td>
         <td>${t.tags.filter(g => DATA.categoryTaxonomy.includes(g)).map(g => `<span class="tag">${esc(g)}</span>`).join('')}</td>
-        <td><span class="pill ${cls(t.status)}">${esc(t.status)}</span></td></tr>`).join('')}
+        <td>${pills(t.id ?? t.title)}</td></tr>`).join('')}
       </tbody></table></div>`;
     })()}
     </section>`;
+
+  // ---------- Cross-browser matrix (UI tests) ----------
+  const uiIds = Object.keys(groupById).filter(id => groupById[id][0].tags.includes('ui'));
+  const matrix = browsers.length ? `<section class="card"><h2>Cross-browser matrix</h2><div class="table-wrap"><table class="matrix">
+    <thead><tr><th>Test</th><th>Scenario</th>${browsers.map(b => `<th>${esc(b)}</th>`).join('')}<th>Overall</th></tr></thead><tbody>
+    ${uiIds.map(id => {
+      const runs = groupById[id];
+      return `<tr><td class="mono">${esc(id)}</td><td>${esc(runs[0].title)}</td>${browsers.map(b => {
+        const t = runs.find(r => r.project === b);
+        return `<td class="cell">${t ? `<a href="#t-${esc(t.key)}" data-open="${esc(t.key)}"><span class="pill ${cls(t.status)}">${esc(t.status)}</span></a><div class="muted mono" style="font-size:11px">${fmtMs(t.durationMs)}</div>` : '<span class="muted">not run</span>'}</td>`;
+      }).join('')}<td class="cell"><span class="pill ${cls(worst(runs))}">${esc(worst(runs))}</span></td></tr>`;
+    }).join('')}
+    </tbody></table></div>
+    <div class="sub muted" style="margin-top:8px;font-size:12px">API and framework tests are browser-independent and run once (projects: api, framework).</div></section>` : '';
 
   // ---------- Test results ----------
   const statuses = ['all', 'passed', 'failed', 'flaky', 'known defect', 'skipped'];
@@ -253,7 +292,8 @@
   const resultsShell = `<section><div class="card"><h2>Test results</h2>
     <div class="filters">
       ${statuses.map(s => `<button class="chip" data-status="${s}" aria-pressed="${s === 'all'}">${s[0].toUpperCase() + s.slice(1)}${s === 'all' ? '' : ` (${count(s)})`}</button>`).join('')}
-      <select id="f-layer" aria-label="Layer"><option value="">All layers</option><option value="api">API</option><option value="ui">UI</option></select>
+      <select id="f-layer" aria-label="Layer"><option value="">All layers</option><option value="api">API</option><option value="ui">UI</option><option value="framework">Framework</option></select>
+      <select id="f-project" aria-label="Browser / project"><option value="">All browsers / projects</option>${env.projects.map(p => `<option>${esc(p)}</option>`).join('')}</select>
       <select id="f-module" aria-label="Module"><option value="">All modules</option>${modules.map(m => `<option>${esc(m)}</option>`).join('')}</select>
       <input type="search" id="f-q" placeholder="Search ID, title, requirement, tag…" aria-label="Search">
     </div>
@@ -266,15 +306,16 @@
     const error = t.error ? `<div><h2>Failure reason</h2>${t.error.location ? `<div class="mono muted" style="margin-bottom:6px">${esc(t.error.location)}</div>` : ''}<pre class="error">${esc(t.error.message)}${t.error.snippet ? '\n\n' + esc(t.error.snippet) : ''}</pre></div>` : '';
     const evidence = t.evidence.length ? `<div class="evidence"><h2>Evidence</h2>${t.evidence.map(e => {
       const cap = `<figcaption>${esc(e.name)}${t.attempts > 1 ? ` · attempt ${e.attempt}` : ''}</figcaption>`;
-      if (e.kind === 'image') return `<figure>${cap}<a href="${e.content}" target="_blank" rel="noopener"><img loading="lazy" src="${e.content}" alt="${esc(e.name)}"></a></figure>`;
+      if (e.kind === 'image') return `<figure>${cap}<a href="${esc(e.content)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(e.content)}" alt="${esc(e.name)}"></a></figure>`;
+      if (e.kind === 'video') return `<figure><figcaption>Recording${t.attempts > 1 ? ` · attempt ${e.attempt}` : ''}</figcaption><video controls preload="metadata" src="${esc(e.content)}"></video></figure>`;
       if (e.kind === 'text') return `<figure>${cap}<pre>${esc(e.content)}</pre></figure>`;
       return `<figure>${cap}<a href="${esc(e.content)}">${esc(e.content)}</a>${e.name === 'trace' ? ' <span class="muted">(open with <span class="mono">npx playwright show-trace</span>)</span>' : ''}</figure>`;
     }).join('')}</div>` : '<div class="muted">No evidence attached.</div>';
 
-    return `<details class="test" id="t-${esc(t.id ?? t.title)}" data-status="${esc(t.status)}">
+    return `<details class="test" id="t-${esc(t.key)}" data-status="${esc(t.status)}">
       <summary>
         <span class="pill ${cls(t.status)}">${esc(t.status)}</span>
-        <span class="mono sum-id">${esc(t.id ?? '—')}</span>
+        <span class="mono sum-id">${esc(t.id ?? '—')}${browsers.includes(t.project) ? `<br><span class="muted" style="font-size:11px">${esc(t.project)}</span>` : ''}</span>
         <span><b>${esc(t.title)}</b><br><span class="muted" style="font-size:12px">${t.requirement ? `Req ${esc(t.requirement)} · ` : t.scope === 'additional' ? 'Additional · ' : ''}${esc(t.module ?? '')}${t.priority ? ` · <span class="prio-${esc(t.priority)}">${esc(t.priority)}</span>` : ''}</span></span>
         <span class="muted mono">${fmtMs(t.durationMs)}</span>
       </summary>
@@ -284,6 +325,12 @@
           ${kv('Requirement', esc(t.requirement))}
           ${kv('Scope', t.scope === 'additional' ? 'Additional coverage (not in REQUIREMENTS.md)' : esc(t.scope))}
           ${kv('Related to', esc(t.relatedTo))}
+          ${kv('Browser / project', esc(t.project))}
+          ${kv('Self-heal', t.selfHeals.length ? `<span style="color:var(--flaky)">${esc(t.selfHeals.join('\n'))}</span>` : '')}
+          ${kv('AI locator suggestion', esc(t.aiSuggestions.join('\n')))}
+          ${kv('API retries', esc(t.apiRetries.join('\n')))}
+          ${kv('Schema drift', t.schemaDrift.length ? `<span style="color:var(--fail)">${esc(t.schemaDrift.join('\n'))}</span>` : '')}
+          ${kv('Schema baseline', esc(t.schemaBaselineMissing.join('\n')))}
           ${kv('Environment issue', t.environmentIssues?.length ? esc(t.environmentIssues.join('\n')) : '')}
           ${kv('Known defect', t.knownIssue ? `<span style="color:var(--known)">${esc(t.knownIssue)}</span>` : '')}
           ${kv('Module', esc(t.module))}
@@ -308,7 +355,7 @@
     ${kv('Playwright', esc(env.playwright))}
     ${kv('Node.js', esc(env.node))}
     ${kv('OS', esc(env.os))}
-    ${kv('Workers', esc(env.workers))}
+    ${kv('Workers', `${esc(env.workers)} (parallel; fullyParallel)`)}
     ${kv('Retries', esc(env.retries))}
     ${kv('CI', env.ci ? 'yes' : 'no (local run)')}
     ${kv('Git', env.branch ? `<span class="mono">${esc(env.branch)} @ ${esc(env.commit)}</span>${env.uncommittedChanges ? ' · uncommitted changes present' : ''}` : '')}
@@ -317,18 +364,19 @@
   const footer = `<footer>Generated from real Playwright results by <span class="mono">reporters/dashboard/dashboard-reporter.ts</span>
     ${DATA.playwrightReportHref ? ` · <a href="${esc(DATA.playwrightReportHref)}">Open the Playwright HTML report</a> (traces)` : ''}</footer>`;
 
-  app.innerHTML = header + kpis + charts + insightsHtml + trace + resultsShell + envHtml + footer;
+  app.innerHTML = header + kpis + charts + insightsHtml + trace + matrix + resultsShell + envHtml + footer;
 
   // ---------- Filtering ----------
-  const state = { status: 'all', layer: '', module: '', q: '' };
+  const state = { status: 'all', layer: '', project: '', module: '', q: '' };
   const resultsEl = document.getElementById('results');
   function renderResults() {
     const q = state.q.toLowerCase();
     const list = tests.filter(t =>
       (state.status === 'all' || t.status === state.status) &&
       (!state.layer || t.tags.includes(state.layer)) &&
+      (!state.project || t.project === state.project) &&
       (!state.module || t.module === state.module) &&
-      (!q || [t.id, t.title, t.requirement, t.module, ...t.tags].join(' ').toLowerCase().includes(q)));
+      (!q || [t.id, t.title, t.requirement, t.module, t.project, ...t.tags].join(' ').toLowerCase().includes(q)));
     resultsEl.innerHTML = list.length ? list.map(testCard).join('') : '<div class="empty">No tests match the current filters.</div>';
   }
   app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
@@ -337,17 +385,18 @@
     renderResults();
   }));
   document.getElementById('f-layer').addEventListener('change', e => { state.layer = e.target.value; renderResults(); });
+  document.getElementById('f-project').addEventListener('change', e => { state.project = e.target.value; renderResults(); });
   document.getElementById('f-module').addEventListener('change', e => { state.module = e.target.value; renderResults(); });
   document.getElementById('f-q').addEventListener('input', e => { state.q = e.target.value; renderResults(); });
   app.addEventListener('click', e => {
     const id = e.target.closest('[data-open]')?.dataset.open;
     if (!id) return;
-    state.status = 'all'; state.layer = ''; state.module = ''; state.q = '';
+    state.status = 'all'; state.layer = ''; state.project = ''; state.module = ''; state.q = '';
     app.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.status === 'all')));
-    document.getElementById('f-layer').value = ''; document.getElementById('f-module').value = ''; document.getElementById('f-q').value = '';
+    document.getElementById('f-layer').value = ''; document.getElementById('f-project').value = ''; document.getElementById('f-module').value = ''; document.getElementById('f-q').value = '';
     renderResults();
     const el = document.getElementById(`t-${id}`);
-    if (el) { el.open = true; }
+    if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); }
   });
   renderResults();
   // Failed tests open by default so the failure reason is visible immediately.

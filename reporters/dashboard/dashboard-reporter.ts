@@ -36,7 +36,6 @@ const CATEGORY_TAXONOMY = [
     "smoke", "integration", "data-validation", "error-handling", "security",
 ];
 
-const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const MAX_TEXT_CHARS = 20_000;
 
 const stripAnsi = (s = "") => s.replace(/\u001b\[[0-9;]*m/g, "");
@@ -53,6 +52,7 @@ class DashboardReporter implements Reporter {
     private config!: FullConfig;
     private suite!: Suite;
     private startTime = new Date();
+    private assetsDir = "";
     private readonly attempts = new Map<string, TestResult[]>();
 
     constructor(private readonly options: Options = {}) {}
@@ -78,6 +78,11 @@ class DashboardReporter implements Reporter {
         const outputFile = path.resolve(rootDir, this.options.outputFile ?? "dashboard-report/index.html");
         const outputDir = path.dirname(outputFile);
         fs.mkdirSync(outputDir, { recursive: true });
+        // Screenshots, videos and traces are COPIED next to the dashboard (test-results/ is wiped by
+        // the next run), so the report folder is self-contained and can be archived or shared as is.
+        this.assetsDir = path.join(outputDir, "assets");
+        fs.rmSync(this.assetsDir, { recursive: true, force: true });
+        fs.mkdirSync(this.assetsDir, { recursive: true });
 
         const tests = this.suite.allTests().map(test => this.describeTest(test, rootDir, outputDir));
         const requirements = this.loadRequirements(rootDir, tests);
@@ -125,25 +130,37 @@ class DashboardReporter implements Reporter {
         const firstFailure = attempts.find(a => a.status === "failed" || a.status === "timedOut");
         const error = (last?.status === "passed" ? firstFailure : last)?.errors[0];
         // Runtime classification added by the fixture (tests/fixtures.ts) on any failed attempt.
-        const environmentIssues = attempts.flatMap((a, i) =>
+        const runtime = (type: string) => attempts.flatMap((a, i) =>
             (a.annotations ?? [])
-                .filter(an => an.type === "environment-issue")
-                .map(an => `Attempt ${i + 1}: ${an.description}`));
+                .filter(an => an.type === type)
+                .map(an => `${attempts.length > 1 ? `Attempt ${i + 1}: ` : ""}${an.description}`));
+        const environmentIssues = runtime("environment-issue");
+        const project = test.parent.project()?.name ?? "";
+        const id = annotation("test-id") ?? null;
+        // Unique per test × browser: the same test case runs once per browser project.
+        const key = `${project}-${id ?? test.id}`.replace(/[^A-Za-z0-9_-]/g, "_");
         const knownIssue = test.expectedStatus === "failed"
             ? (annotation("fail") ?? "Marked as expected to fail")
             : null;
 
         return {
-            id: annotation("test-id") ?? null,
+            id,
+            key,
             title: test.titlePath().slice(3).join(" › "),
             file: path.relative(rootDir, test.location.file),
             line: test.location.line,
-            project: test.parent.project()?.name ?? "",
+            project,
             requirement: annotation("requirement") ?? null,
             scope: annotation("scope") ?? null,
             relatedTo: annotation("related-to") ?? null,
             knownIssue,
             environmentIssues,
+            // Recorded at run time by the framework (tests/support): healing, API resilience, contract drift.
+            selfHeals: runtime("self-heal"),
+            aiSuggestions: runtime("ai-heal-suggestion"),
+            apiRetries: runtime("api-retry"),
+            schemaDrift: runtime("schema-drift"),
+            schemaBaselineMissing: runtime("schema-baseline-missing"),
             module: annotation("module") ?? null,
             priority: annotation("priority") ?? null,
             preconditions: annotation("preconditions") ?? null,
@@ -167,7 +184,7 @@ class DashboardReporter implements Reporter {
                 }
                 : null,
             steps: last ? this.describeSteps(last.steps) : [],
-            evidence: this.describeEvidence(attempts, outputDir),
+            evidence: this.describeEvidence(attempts, outputDir, key),
         };
     }
 
@@ -236,27 +253,31 @@ class DashboardReporter implements Reporter {
             }));
     }
 
-    private describeEvidence(attempts: TestResult[], outputDir: string) {
-        const evidence: { name: string; kind: "image" | "text" | "link"; attempt: number; contentType: string; content: string }[] = [];
+    private describeEvidence(attempts: TestResult[], outputDir: string, key: string) {
+        type Kind = "image" | "video" | "text" | "link";
+        const evidence: { name: string; kind: Kind; attempt: number; contentType: string; content: string }[] = [];
         attempts.forEach((attempt, index) => {
             for (const a of attempt.attachments) {
                 const item = { name: a.name, attempt: index + 1, contentType: a.contentType };
-                if (a.contentType.startsWith("image/") && a.path && fs.existsSync(a.path)) {
-                    const bytes = fs.statSync(a.path).size;
-                    if (bytes <= MAX_IMAGE_BYTES) {
-                        const b64 = fs.readFileSync(a.path).toString("base64");
-                        evidence.push({ ...item, kind: "image", content: `data:${a.contentType};base64,${b64}` });
-                        continue;
-                    }
-                }
                 if (a.body && (a.contentType.startsWith("text/") || a.contentType.includes("json"))) {
                     evidence.push({ ...item, kind: "text", content: a.body.toString("utf8").slice(0, MAX_TEXT_CHARS) });
-                } else if (a.path) {
-                    evidence.push({ ...item, kind: "link", content: path.relative(outputDir, a.path).split(path.sep).join("/") });
+                } else if (a.path && fs.existsSync(a.path)) {
+                    const kind: Kind = a.contentType.startsWith("image/") ? "image" : a.contentType.startsWith("video/") ? "video" : "link";
+                    evidence.push({ ...item, kind, content: this.copyAsset(a.path, key, index + 1, outputDir) });
                 }
             }
         });
         return evidence;
+    }
+
+    /** Copies an attachment file into dashboard-report/assets/<test>/ and returns its relative URL. */
+    private copyAsset(file: string, key: string, attempt: number, outputDir: string): string {
+        const dir = path.join(this.assetsDir, key);
+        fs.mkdirSync(dir, { recursive: true });
+        let target = path.join(dir, `attempt${attempt}-${path.basename(file)}`);
+        for (let n = 2; fs.existsSync(target); n++) target = path.join(dir, `attempt${attempt}-${n}-${path.basename(file)}`);
+        fs.copyFileSync(file, target);
+        return path.relative(outputDir, target).split(path.sep).join("/");
     }
 
     /** Parses "## <id>" sections of REQUIREMENTS.md and links each to the tests that trace to it. */
@@ -283,7 +304,8 @@ class DashboardReporter implements Reporter {
                     : statuses.includes("failed") || statuses.includes("known defect") ? "failing"
                         : statuses.every(st => st === "passed" || st === "flaky") ? (statuses.includes("flaky") ? "flaky" : "passing")
                             : "partially executed";
-            return { ...s, testIds: linked.map(t => t.id ?? t.title), coverage };
+            // A test case runs once per browser: list each ID once, coverage counts every browser run.
+            return { ...s, testIds: [...new Set(linked.map(t => t.id ?? t.title))], coverage };
         });
     }
 

@@ -9,7 +9,8 @@ import type { TestDetails } from "@playwright/test";
  *   (reporters/dashboard/dashboard-reporter.ts) reads to build the traceability matrix.
  */
 
-export type Layer = "api" | "ui";
+/** "framework": self-tests of the test framework itself (self-healing, retry, schema drift, data sources). */
+export type Layer = "api" | "ui" | "framework";
 
 /** Classification taxonomy. Keep in sync with CATEGORY_TAXONOMY in the dashboard reporter. */
 export type Category =
