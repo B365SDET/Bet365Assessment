@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { e2eUrls } from '../utilities/e2eUrls';
+import { ACTION_TIMEOUT, LONG_TIMEOUT, SHORT_TIMEOUT } from '../utilities/timeouts';
 
 // Keep locators outside tests for reuse.
 const menPanel = (page: Page) => page.locator('#Men');
@@ -19,11 +20,9 @@ test('Mens category has the expected clothing categories', async ({ page }) => {
   const panel = menPanel(page);
   const toggle = menToggle(page);
   await expect(async () => {
-    if (!(await panel.isVisible())) {
-      await toggle.press('Enter', { timeout: 2000 });
-    }
-    await expect(panel).toBeVisible({ timeout: 1500 });
-  }).toPass({ timeout: 8000 });
+    if (!(await panel.isVisible())) await toggle.click({ timeout: ACTION_TIMEOUT });
+    await expect(panel).toBeVisible({ timeout: SHORT_TIMEOUT });
+  }).toPass({ timeout: LONG_TIMEOUT });
   await expect(menCategories(page)).toHaveCount(2);
   await expect(menCategory(page, 'Tshirts')).toBeVisible();
   await expect(menCategory(page, 'Jeans')).toBeVisible();
