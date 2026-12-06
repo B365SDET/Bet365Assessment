@@ -19,6 +19,7 @@
     --serious: #f18a59; --serious-ink: #a4460f; --serious-soft: #fdece3;
     --critical: #dc3c3d; --critical-ink: #b4282a; --critical-soft: #fde8e8;
     --neutral: #9aa1ab; --neutral-ink: #5b6470; --neutral-soft: #eef0f3;
+    --info: #257de0; --info-ink: #1b64be; --info-soft: #e8f1fc;
     --shadow: 0 1px 2px rgba(16,24,40,.04), 0 2px 8px rgba(16,24,40,.06);
     --radius: 14px;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -36,6 +37,7 @@
       --serious-ink: #f5a882; --serious-soft: #3a2218;
       --critical-ink: #f07a7a; --critical-soft: #3a1a1a;
       --neutral: #6f7680; --neutral-ink: #a3a9b2; --neutral-soft: #26282b;
+      --info: #338ced; --info-ink: #84b9f3; --info-soft: #15273d;
       --shadow: none;
     }
   }
@@ -50,6 +52,7 @@
     --serious-ink: #f5a882; --serious-soft: #3a2218;
     --critical-ink: #f07a7a; --critical-soft: #3a1a1a;
     --neutral: #6f7680; --neutral-ink: #a3a9b2; --neutral-soft: #26282b;
+    --info: #338ced; --info-ink: #84b9f3; --info-soft: #15273d;
     --shadow: none;
   }
 
@@ -91,7 +94,8 @@
   .card h3 { font-size: 14px; margin-bottom: 2px; }
   .card .sub { font-size: 12.5px; color: var(--ink-2); margin-bottom: 14px; }
   .grid { display: grid; gap: 16px; }
-  .g-2 { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
+  .g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 960px) { .g-2 { grid-template-columns: 1fr; } }
   .g-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 
   /* ============ Hero ============ */
@@ -104,13 +108,15 @@
   .verdict b { display: block; font-size: 16px; } .verdict span { font-size: 12.5px; color: var(--ink-2); }
 
   /* ============ KPIs ============ */
-  .kpi-row { display: grid; grid-template-columns: minmax(300px, 1.4fr) repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-top: 24px; }
+  .kpi-row { display: grid; grid-template-columns: minmax(280px, 1.6fr) repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+  @media (max-width: 1280px) { .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-row .hero-kpi { grid-column: 1 / -1; } }
   .kpi { padding: 16px 18px; }
   .kpi .label { font-size: 12px; color: var(--ink-2); font-weight: 500; display: flex; align-items: center; gap: 6px; }
   .kpi .value { font-size: 30px; font-weight: 700; margin-top: 4px; line-height: 1.15; }
   .kpi .note { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
   .kpi.hero-kpi .value { font-size: 42px; }
-  .kpi-row-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-top: 16px; }
+  .kpi-row-2 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+  @media (max-width: 1400px) { .kpi-row-2 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 
   /* Stacked status bar: 2px surface gap between segments, rounded ends */
@@ -127,6 +133,7 @@
   .badge.warning { background: var(--warning-soft); } .badge.warning .i { background: var(--warning); color: #0b0b0b; }
   .badge.serious { background: var(--serious-soft); } .badge.serious .i { background: var(--serious); }
   .badge.critical { background: var(--critical-soft); } .badge.critical .i { background: var(--critical); }
+  .badge.info { background: var(--info-soft); } .badge.info .i { background: var(--info); }
   .badge.sm { font-size: 11.5px; padding: 1px 8px 1px 5px; } .badge.sm .i { width: 13px; height: 13px; font-size: 8.5px; }
   .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); font-size: 11.5px; margin: 2px 4px 2px 0; color: var(--ink-2); }
   .prio { font-size: 12px; font-weight: 600; } .prio.Critical { color: var(--critical-ink); } .prio.High { color: var(--serious-ink); } .prio.Medium { color: var(--ink-2); } .prio.Low { color: var(--ink-3); }
@@ -225,6 +232,56 @@
   .evidence img, .evidence video { width: 100%; max-height: 360px; object-fit: contain; border-radius: 7px; display: block; background: #000; }
   .flag { color: var(--serious-ink); } .flag.crit { color: var(--critical-ink); }
 
+  /* ============ Quality gate (execution status + release readiness) ============ */
+  .gate { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 22px; }
+  .gate-card { border-top: 4px solid var(--tone); }
+  .gate-head { display: flex; align-items: center; gap: 12px; }
+  .gate-head .ic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 19px; background: var(--tone); flex: none; }
+  .gate-head .ic.warning { color: #0b0b0b; }
+  .gate-head .k { font-size: 11.5px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; }
+  .gate-head b { font-size: 22px; display: block; line-height: 1.2; letter-spacing: .01em; }
+  .gate ul { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 13px; }
+  .gate li { display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start; }
+  .gate li .bullet { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); margin: 7px 0 0 4px; }
+  .gate li.plain { grid-template-columns: 14px 1fr; }
+  details.rules { margin-top: 14px; }
+  details.rules > summary { color: var(--accent-ink); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+  .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 12px; }
+  .rules-grid table td:first-child { white-space: nowrap; width: 1%; }
+
+  /* KPI icons */
+  .ico { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; background: var(--surface-3); color: var(--ink-2); flex: none; }
+  .ico.good { background: var(--good-soft); color: var(--good-ink); } .ico.critical { background: var(--critical-soft); color: var(--critical-ink); }
+  .ico.warning { background: var(--warning-soft); color: var(--warning-ink); } .ico.info { background: var(--info-soft); color: var(--info-ink); }
+  .kpi-row-2 .kpi .value { font-size: 24px; }
+
+  /* SVG charts */
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .chart text { fill: var(--ink-2); font-size: 11px; font-family: var(--sans); }
+  .chart .axis { stroke: var(--line-strong); stroke-width: 1; } .chart .gridline { stroke: var(--grid); stroke-width: 1; }
+  .chart .hit { fill: transparent; } .chart .hit:hover { fill: var(--surface-2); }
+  .chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart .pt { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  .chart .gap-label { fill: var(--warning-ink); font-weight: 600; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-2); margin-bottom: 10px; }
+  .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Stability strip: one cell per recorded run */
+  .strip { display: flex; gap: 2px; } .strip span { width: 10px; height: 16px; border-radius: 2px; background: var(--surface-3); }
+  .strip span.none { background: transparent; border: 1px dashed var(--line-strong); }
+  .impact { font-size: 11.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+  .impact.blocker { color: var(--critical-ink); } .impact.risk { color: var(--warning-ink); } .impact.info { color: var(--info-ink); }
+
+  /* Motion: bars grow from their baseline, sections fade in. Off for reduced-motion users. */
+  @keyframes grow { from { transform: scaleX(0); } }
+  @keyframes rise { from { transform: scaleY(0); } }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  .bar-row .fill, .stack > span { transform-origin: left; animation: grow .7s cubic-bezier(.2,.7,.2,1) both; }
+  .chart .bar { transform-box: fill-box; transform-origin: bottom; animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
+  #overview, section.block { animation: fade .45s ease both; }
+  .card { transition: box-shadow .15s, border-color .15s; } .card.kpi:hover { border-color: var(--line-strong); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
   footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 
   @media (max-width: 960px) {
@@ -275,18 +332,30 @@
     'failed':             { tone: 'critical', icon: '✕', label: 'Failed' },
     'failing':            { tone: 'critical', icon: '✕', label: 'Failing' },
     'flaky':              { tone: 'warning',  icon: '↻', label: 'Flaky' },
-    'known defect':       { tone: 'serious',  icon: '!', label: 'Known defect' },
+    'known defect':       { tone: 'critical', icon: '⚑', label: 'Known defect' },
+    'blocked':            { tone: 'critical', icon: '⊘', label: 'Blocked' },
+    'pending':            { tone: 'info',     icon: '…', label: 'Pending' },
     'skipped':            { tone: 'neutral',  icon: '–', label: 'Skipped' },
     'not run':            { tone: 'neutral',  icon: '○', label: 'Not run' },
     'not covered':        { tone: 'neutral',  icon: '○', label: 'Not covered' },
     'partially executed': { tone: 'neutral',  icon: '◐', label: 'Partial' },
+    // Overall verdicts (reporters/dashboard/quality.ts)
+    'PASS':               { tone: 'good',     icon: '✓', label: 'PASS' },
+    'FAIL':               { tone: 'critical', icon: '✕', label: 'FAIL' },
+    'PARTIAL':            { tone: 'warning',  icon: '◐', label: 'PARTIAL' },
+    'INCOMPLETE':         { tone: 'info',     icon: '…', label: 'INCOMPLETE' },
+    'BLOCKED':            { tone: 'critical', icon: '⊘', label: 'BLOCKED' },
+    'READY':              { tone: 'good',     icon: '✓', label: 'READY' },
+    'READY WITH RISKS':   { tone: 'warning',  icon: '!', label: 'READY WITH RISKS' },
+    'NOT READY':          { tone: 'critical', icon: '✕', label: 'NOT READY' },
   };
   const st = s => STATUS[s] ?? { tone: 'neutral', icon: '•', label: s };
-  const toneVar = s => `var(--${st(s).tone === 'neutral' ? 'neutral' : st(s).tone})`;
+  // Known defects share the red family with failures (distinct ⚑ icon + label); marks use the deeper red step so the two stay apart in charts.
+  const toneVar = s => s === 'known defect' ? 'var(--critical-ink)' : `var(--${st(s).tone})`;
   const badge = (s, text, sm) => `<span class="badge ${st(s).tone} ${sm ? 'sm' : ''}"><span class="i" aria-hidden="true">${st(s).icon}</span>${esc(text ?? st(s).label)}</span>`;
-  const ORDER = ['failed', 'flaky', 'known defect', 'passed', 'skipped', 'not run'];
+  const ORDER = ['failed', 'blocked', 'known defect', 'flaky', 'passed', 'pending', 'skipped', 'not run'];
   // Display order for stacks, legends and the donut: largest/healthiest first, problems after.
-  const SHOW = ['passed', 'flaky', 'known defect', 'failed', 'skipped', 'not run'];
+  const SHOW = ['passed', 'flaky', 'known defect', 'failed', 'blocked', 'pending', 'skipped', 'not run'];
 
   const tests = DATA.tests;
   const env = DATA.environment;
@@ -310,7 +379,11 @@
   const sets = DATA.testSets ?? [];
   const caseCount = sets.reduce((n, s) => n + s.cases.length, 0);
   const uiCases = new Set(tests.filter(t => t.tags.includes('ui')).map(t => t.id)).size;
-  const runPassed = DATA.run.status === 'passed';
+  const M = DATA.metrics, Q = DATA.quality;
+  const H = DATA.history ?? [];   // comparable runs (same projects), oldest first, including this run
+  const sevOf = t => t.severity ?? t.priority ?? null;
+  const isHigh = t => ['Critical', 'High'].includes(sevOf(t));
+  const histFlakyKeys = new Set(H.flatMap(r => Object.entries(r.results).filter(([, s]) => s === 'flaky').map(([k]) => k)));
 
   // Stacked status bar from a {status: n} map; segments carry tooltips.
   const stackBar = (counts, cls = '') => {
@@ -327,6 +400,8 @@
     ['plan', 'Test plan', ''],
     ['sets', 'Test sets', sets.length],
     ['charts', 'Analytics', ''],
+    ['trends', 'Trends & stability', H.length],
+    ['risks', 'Defects & risks', ''],
     ['insights', 'Insights', ''],
     ['trace', 'Traceability', `${reqCovered}/${reqs.length}`],
     ...(browsers.length ? [['matrix', 'Cross-browser', browsers.length]] : []),
@@ -343,10 +418,27 @@
     </div></aside>`;
 
   // ---------- Overview ----------
+  const gateItem = (tag, text, cls = '') => `<li class="${cls}">${tag}<span>${esc(text)}</span></li>`;
+  const execItems = Q.execution.reasons.length
+    ? Q.execution.reasons.map(r => gateItem('<span class="bullet" aria-hidden="true"></span>', r, 'plain')).join('')
+    : gateItem(badge('passed', 'Clean', true), 'Every test executed and passed on its first attempt');
+  const relItems = Q.release.findings.length
+    ? Q.release.findings.map(f => gateItem(`<span class="impact ${f.level}">${f.level === 'blocker' ? '✕ Blocker' : '! Risk'}</span>`, f.text)).join('')
+    : gateItem(badge('passed', 'Clear', true), 'No failures, open defects, flakiness or coverage gaps');
+  const gateCard = (kind, v, sub, items) => `<div class="card gate-card" style="--tone:${toneVar(v)}">
+      <div class="gate-head"><div class="ic ${st(v).tone}" aria-hidden="true">${st(v).icon}</div><div><div class="k">${kind}</div><b>${esc(v)}</b></div></div>
+      <div class="sub" style="margin:8px 0 0">${sub}</div><ul>${items}</ul></div>`;
+  const rulesTable = (rows, current) => `<table><thead><tr><th>Verdict</th><th>When (first match wins)</th></tr></thead><tbody>${rows.map(r =>
+    `<tr${r.status === current ? ' style="font-weight:600"' : ''}><td>${badge(r.status, null, true)}</td><td>${esc(r.when)}${r.status === current ? ' <span class="faint">← this run</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+
+  // KPI tile: [icon, label, value, note, tone (only when the value signals a problem), tooltip]
+  const kpiTile = ([icon, l, v, n, tone, tip]) => `<div class="card kpi"${tip ? ` data-tip="${esc(tip)}"` : ''}>
+      <div class="label"><span class="ico ${tone ?? ''}" aria-hidden="true">${icon}</span>${l}</div>
+      <div class="value">${v}</div><div class="note">${n}</div></div>`;
   const hero = `<section id="overview">
     <div class="hero">
       <div>
-        <div class="eyebrow">Test execution report</div>
+        <div class="eyebrow">Test execution report · quality engineering dashboard</div>
         <h1>${esc(DATA.plan?.title ?? DATA.title)}</h1>
         <div class="chips">
           <span class="chip-meta">🗓 ${esc(new Date(DATA.run.startTime).toLocaleString())}</span>
@@ -356,32 +448,50 @@
           <span class="chip-meta">⚙ ${esc(env.workers)} workers · parallel</span>
         </div>
       </div>
-      <div class="verdict"><div class="ic" style="background:${runPassed ? 'var(--good)' : 'var(--critical)'}">${runPassed ? '✓' : '✕'}</div>
-        <div><b>Run ${runPassed ? 'passed' : esc(DATA.run.status)}</b><span>${executed} executed · ${totals.failed} failed · ${totals.flaky} flaky</span></div></div>
     </div>
+    <div class="gate">
+      ${gateCard('Execution status', Q.execution.status, `Did the run execute completely and cleanly? ${M.executed} of ${M.total} executed.`, execItems)}
+      ${gateCard('Release readiness', Q.release.status, 'Is the product fit to release, given what this run found?', relItems)}
+    </div>
+    <details class="rules"><summary><span class="chev"></span>How these verdicts are decided</summary>
+      <div class="rules-grid">
+        <div class="card" style="padding:0;overflow:hidden"><div style="padding:14px 18px 6px"><h3>Execution status</h3><div class="sub">A property of the run: completeness and cleanliness</div></div>${rulesTable(Q.rules.execution, Q.execution.status)}</div>
+        <div class="card" style="padding:0;overflow:hidden"><div style="padding:14px 18px 6px"><h3>Release readiness</h3><div class="sub">${esc(Q.rules.severity)}</div></div>${rulesTable(Q.rules.release, Q.release.status)}</div>
+      </div>
+    </details>
     <div class="kpi-row">
-      <div class="card kpi hero-kpi">
+      <div class="card kpi hero-kpi" data-tip="Pass rate = passed ÷ executed. Flaky tests and known defects are not counted as passed.">
         <div class="label">Pass rate</div>
-        <div class="value">${pct(totals.passed, executed)}%</div>
-        <div class="note">${totals.passed} of ${executed} executed tests passed${totals.known ? ' · known defects count as not passed' : ''}</div>
+        <div class="value">${M.passRate}%</div>
+        <div class="note">${M.passed} of ${M.executed} executed tests passed first time${M.knownDefects ? ' · known defects count as not passed' : ''}</div>
         ${stackBar(allCounts)}
         <div class="legend">${SHOW.filter(s => allCounts[s]).map(s => `<span><span class="dot" style="background:${toneVar(s)}"></span>${st(s).label} <b>${allCounts[s]}</b></span>`).join('')}</div>
       </div>
       ${[
-        ['Total tests', totals.total, `${caseCount} test cases · ${sets.length} sets`, null],
-        ['Failed', totals.failed, totals.failed ? 'needs attention' : 'no failures', 'failed'],
-        ['Flaky', totals.flaky, 'passed only on retry', 'flaky'],
-        ['Known defects', totals.known, 'tracked with test.fail()', 'known defect'],
-      ].map(([l, v, n, s]) => `<div class="card kpi"><div class="label">${s ? `<span class="dot" style="background:${toneVar(s)}"></span>` : ''}${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join('')}
+        ['Σ', 'Total tests', M.total, `${caseCount} test cases · ${sets.length} sets`, null, 'Executions in this run: one per test per browser/project'],
+        ['✓', 'Passed', M.passed, `${M.passRate}% of executed`, M.passed ? 'good' : null],
+        ['✕', 'Failed', M.failed, M.failed ? 'unexpected failures' : 'no unexpected failures', M.failed ? 'critical' : null],
+        ['⚑', 'Known defects', M.knownDefects, M.knownDefects ? `${tests.filter(t => t.status === 'known defect' && isHigh(t)).length} Critical/High open` : 'none open', M.knownDefects ? 'critical' : null, 'Reproduced, tracked product defects (test.fail()). They keep the run green but count against release readiness.'],
+        ['↻', 'Flaky', M.flaky, 'passed only on retry', M.flaky ? 'warning' : null],
+      ].map(kpiTile).join('')}
     </div>
     <div class="kpi-row-2">
       ${[
-        ['Requirements', `${reqPassing}/${reqs.length}`, `passing · ${reqCovered}/${reqs.length} covered`, reqPassing === reqs.length ? 'passed' : 'failed'],
-        ['Browsers', browsers.length, browsers.join(' · ') || '—', null],
-        ['Self-heals', heals, heals ? 'fallback locators used: review page objects' : 'all primary locators worked', heals ? 'flaky' : 'passed'],
-        ['API retries', retries, retries ? 'transient errors seen' : 'no transient API errors', retries ? 'flaky' : 'passed'],
-        ['Schema drift', drift, drift ? 'API contract changed' : 'responses match baselines', drift ? 'failed' : 'passed'],
-      ].map(([l, v, n, s]) => `<div class="card kpi"><div class="label">${l}</div><div class="value" style="font-size:24px">${v}</div><div class="note">${s ? badge(s, n, true) : esc(n)}</div></div>`).join('')}
+        ['%', 'Failure rate', `${M.failureRate}%`, `${M.failed} failed + ${M.knownDefects} known defect${M.knownDefects === 1 ? '' : 's'}`, M.failureRate ? 'critical' : null, 'Failure rate = (failed + known defects) ÷ executed'],
+        ['▶', 'Execution completion', `${M.completionRate}%`, `${M.executed} of ${M.total} executed`, M.completionRate < 100 ? 'info' : 'good', 'Executed ÷ total. Skipped, blocked, pending and not-run tests are not executed.'],
+        ['◎', 'Requirements coverage', `${M.requirementsCoverage}%`, `${M.requirements.covered}/${M.requirements.total} covered · ${M.requirements.passing} passing`, reqs.some(r => !['passing', 'flaky'].includes(r.coverage)) ? 'critical' : M.requirements.passing < M.requirements.total ? 'warning' : 'good', 'Requirements in REQUIREMENTS.md with at least one linked test. "Passing" = passed first time on every browser; a flaky requirement still passes but is a risk.'],
+        ['⧉', 'Scenario coverage', `${M.scenarioCoverage}%`, `${M.scenarios.executed}/${M.scenarios.total} test cases executed`, M.scenarioCoverage < 100 ? 'info' : 'good', 'Planned test cases (test sets) executed at least once in this run'],
+        ['⏱', 'Total duration', fmtMs(DATA.run.durationMs), `wall clock · ${fmtMs(M.totalTestTimeMs)} test time`, null, 'Wall-clock time of the run; test time is the sum of all test durations (parallel workers overlap)'],
+        ['⌛', 'Average duration', fmtMs(M.avgDurationMs), 'per executed test', null],
+        ['⚙', 'Automation reliability', `${M.reliability}%`, 'outcome on 1st attempt, no heal / retry', M.reliability < 100 ? 'warning' : 'good', 'Executions that reached their outcome on the first attempt without a self-heal or API retry. Measures the automation, not the product.'],
+        ['↻', 'Flaky (history)', histFlakyKeys.size, `tests flaky in the last ${plural(H.length, 'comparable run')}`, histFlakyKeys.size ? 'warning' : null, 'Distinct tests that were flaky at least once in the recorded runs with the same projects'],
+        ['–', 'Skipped', M.skipped, 'not executed', null],
+        ['⊘', 'Blocked', M.blocked, 'interrupted run or blocked dependency', M.blocked ? 'critical' : null],
+        ['…', 'Pending', M.pending, 'test.fixme: not yet automatable', M.pending ? 'info' : null],
+        ['✚', 'Self-heals', M.selfHeals, M.selfHeals ? 'fallback locators used' : 'all primary locators worked', M.selfHeals ? 'warning' : null],
+        ['⇄', 'API retries', M.apiRetries, M.apiRetries ? 'transient errors seen' : 'no transient API errors', M.apiRetries ? 'warning' : null],
+        ['⚠', 'Schema drift', M.schemaDrift, M.schemaDrift ? 'API contract changed' : 'responses match baselines', M.schemaDrift ? 'critical' : null],
+      ].map(kpiTile).join('')}
     </div></section>`;
 
   // ---------- Test plan ----------
@@ -453,7 +563,9 @@
 
   // ---------- Analytics ----------
   function donut() {
-    const parts = SHOW.map(s => ({ s, n: allCounts[s] ?? 0 })).filter(p => p.n);
+    const CORE = ['passed', 'failed', 'skipped', 'blocked', 'pending'];
+    const legendParts = SHOW.map(s => ({ s, n: allCounts[s] ?? 0 })).filter(p => p.n || CORE.includes(p.s));
+    const parts = legendParts.filter(p => p.n);
     const r = 62, c = 2 * Math.PI * r, gap = parts.length > 1 ? 2 : 0; let off = 0;
     const arcs = parts.map(p => {
       const len = Math.max((p.n / totals.total) * c - gap, 1);
@@ -466,7 +578,7 @@
         <text x="80" y="78" text-anchor="middle" font-size="26" font-weight="700" fill="var(--ink)">${totals.total}</text>
         <text x="80" y="98" text-anchor="middle" font-size="12" fill="var(--ink-2)">executions</text>
       </svg>
-      <div class="legend">${parts.map(p => `<span>${badge(p.s, `${st(p.s).label}`, true)} <b>${p.n}</b> <span class="faint">${pct(p.n, totals.total)}%</span></span>`).join('')}</div></div>`;
+      <div class="legend">${legendParts.map(p => `<span>${badge(p.s, `${st(p.s).label}`, true)} <b>${p.n}</b> <span class="faint">${pct(p.n, totals.total)}%</span></span>`).join('')}</div></div>`;
   }
   const bars = (rows, fmt = n => n) => {
     const m = Math.max(1, ...rows.map(r => r.value));
@@ -489,21 +601,142 @@
     const n = Object.values(c).reduce((a, b) => a + b, 0);
     return `<div class="set-row"><span class="mono faint">${esc(set.id)}</span><span class="name" title="${esc(set.name)}">${esc(set.name)}</span>${stackBar(c, 'thin')}<span class="num">${n}</span></div>`;
   }).join('');
+  // Grouped bars: one group per test category, one bar per status (statuses absent from the run are omitted).
+  const niceMax = max => { const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500]; const step = steps.find(x => max / x <= 5) ?? 1000; return { top: Math.max(step, Math.ceil(max / step) * step), step }; };
+  const barPath = (x, base, w, h) => { const r = Math.min(4, w / 2, h); const y = base - h;
+    return `M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${base} Z`; };
+  function groupedCategoryChart() {
+    const cats = DATA.categoryTaxonomy;
+    const statusList = SHOW.filter(s => tests.some(t => t.status === s && t.tags.some(g => cats.includes(g))));
+    const data = cats.map(c => { const ts = tests.filter(t => t.tags.includes(c)); return { c, n: ts.length, counts: Object.fromEntries(statusList.map(s => [s, ts.filter(t => t.status === s).length])) }; });
+    const W = 1000, HH = 270, L = 34, R = 6, T = 10, B = 46, base = HH - B;
+    const { top, step } = niceMax(Math.max(1, ...data.flatMap(d => statusList.map(s => d.counts[s]))));
+    const y = v => base - (base - T) * (v / top);
+    const gw = (W - L - R) / cats.length, bw = Math.max(4, Math.min(18, (gw - 18) / statusList.length - 2));
+    let out = '';
+    for (let v = 0; v <= top; v += step) out += `<line class="gridline" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    data.forEach((d, i) => {
+      const gx = L + i * gw, inner = statusList.length * (bw + 2) - 2, x0 = gx + (gw - inner) / 2;
+      const summary = `${d.c}: ${plural(d.n, 'test')}${d.n ? '\n' + statusList.filter(s => d.counts[s]).map(s => `${st(s).label}: ${d.counts[s]}`).join('\n') : ' (coverage gap)'}`;
+      out += `<rect class="hit" x="${gx + 2}" y="${T}" width="${gw - 4}" height="${base - T}" rx="6" data-tip="${esc(summary)}"/>`;
+      statusList.forEach((s, j) => { const v = d.counts[s]; if (!v) return;
+        out += `<path class="bar" d="${barPath(x0 + j * (bw + 2), base, bw, base - y(v))}" fill="${toneVar(s)}" style="animation-delay:${i * 30}ms" data-tip="${esc(`${d.c} · ${st(s).label}: ${v} of ${d.n}`)}"/>`; });
+      out += `<text x="${gx + gw / 2}" y="${base + 16}" text-anchor="middle">${esc(d.c)}</text>`;
+      out += d.n ? `<text x="${gx + gw / 2}" y="${base + 31}" text-anchor="middle" class="faint">${d.n}</text>` : `<text x="${gx + gw / 2}" y="${base + 31}" text-anchor="middle" class="gap-label">gap</text>`;
+    });
+    out += `<line class="axis" x1="${L}" x2="${W - R}" y1="${base}" y2="${base}"/>`;
+    return `<div class="chart-legend">${statusList.map(s => `<span><span class="dot" style="background:${toneVar(s)}"></span>${st(s).label}</span>`).join('')}<span class="faint">· number under each category = tests in it</span></div>
+      <div class="chart"><svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="Test executions by category and status">${out}</svg></div>`;
+  }
+
   const charts = `<section class="block" id="charts">
     <div class="block-head"><div><div class="eyebrow">Section 3</div><h2>Execution analytics</h2><p>Hover any bar or segment for exact values.</p></div></div>
     <div class="grid g-2">
       <div class="card"><h3>Execution status</h3><div class="sub">All ${totals.total} executions in this run</div>${donut()}</div>
       <div class="card"><h3>Results by test set</h3><div class="sub">Executions per set, split by status</div>${setRows}</div>
-      <div class="card"><h3>Coverage by test category</h3><div class="sub">Number of tests per category (a test can have several); empty categories are gaps</div>${bars(categoryRows)}</div>
+      <div class="card" style="grid-column:1/-1"><h3>Test execution by category</h3><div class="sub">Executions per test category, grouped by status (a test can belong to several categories); empty categories are coverage gaps</div>${groupedCategoryChart()}</div>
       <div class="card"><h3>Slowest 10 executions</h3><div class="sub">Duration of the final attempt</div>${bars(slowRows, fmtMs)}</div>
       <div class="card"><h3>Test layers</h3><div class="sub">Executions per layer</div>${bars(layerRows)}</div>
       <div class="card"><h3>Priority mix</h3><div class="sub">Executions per priority</div>${bars(prioRows)}</div>
     </div></section>`;
 
+  // ---------- Trends & stability (execution history) ----------
+  const runLabel = (r, i) => `Run ${i + 1} · ${new Date(r.startTime).toLocaleString()}${r.commit ? ` · ${r.commit}` : ''}`;
+  const xLabels = (n, xOf, yPos) => { const every = Math.ceil(n / 10); let o = '';
+    for (let i = 0; i < n; i++) if (i % every === 0 || i === n - 1) o += `<text x="${xOf(i)}" y="${yPos}" text-anchor="middle">#${i + 1}</text>`; return o; };
+  function lineChart(values, tips, fmtY = v => `${v}%`, top = 100) {
+    const W = 460, HH = 190, L = 40, R = 14, T = 12, B = 26, base = HH - B, n = values.length;
+    const x = i => n === 1 ? (L + W - R) / 2 : L + (W - L - R) * (i / (n - 1));
+    const y = v => base - (base - T) * (v / top);
+    let o = '';
+    for (let v = 0; v <= top; v += top / 4) o += `<line class="gridline" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmtY(v)}</text>`;
+    o += `<line class="axis" x1="${L}" x2="${W - R}" y1="${base}" y2="${base}"/>`;
+    if (n > 1) o += `<polyline class="line" points="${values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>`;
+    values.forEach((v, i) => { o += `<circle class="pt" cx="${x(i)}" cy="${y(v)}" r="4"/><circle cx="${x(i)}" cy="${y(v)}" r="12" fill="transparent" data-tip="${esc(tips[i])}"/>`; });
+    o += xLabels(n, x, base + 17);
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="Trend over ${n} runs">${o}</svg></div>`;
+  }
+  // Vertical (optionally stacked) columns per run. series: [{ label, color, values[] }]
+  function columnChart(series, tips, fmtY = v => v) {
+    const W = 460, HH = 190, L = 40, R = 14, T = 12, B = 26, base = HH - B, n = series[0].values.length;
+    const totals = series[0].values.map((_, i) => series.reduce((a, s) => a + s.values[i], 0));
+    const { top, step } = niceMax(Math.max(1, ...totals));
+    const y = v => (base - T) * (v / top);
+    const slot = (W - L - R) / Math.max(n, 1), bw = Math.min(28, slot * 0.6), xOf = i => L + slot * i + slot / 2;
+    let o = '';
+    for (let v = 0; v <= top; v += step) o += `<line class="gridline" x1="${L}" x2="${W - R}" y1="${base - y(v)}" y2="${base - y(v)}"/><text x="${L - 8}" y="${base - y(v) + 4}" text-anchor="end">${fmtY(v)}</text>`;
+    for (let i = 0; i < n; i++) {
+      let acc = 0;
+      const segs = series.filter(s => s.values[i]);
+      segs.forEach((s, j) => { const h = y(s.values[i]), gap = j ? 2 : 0;
+        const top_ = j === segs.length - 1;
+        const yTop = base - acc - h;
+        o += top_ ? `<path class="bar" d="${barPath(xOf(i) - bw / 2, base - acc - gap, bw, Math.max(h - gap, 1))}" fill="${s.color}"/>`
+                  : `<rect class="bar" x="${xOf(i) - bw / 2}" y="${yTop}" width="${bw}" height="${Math.max(h - gap, 1)}" fill="${s.color}"/>`;
+        acc += h; });
+      o += `<rect class="hit" x="${xOf(i) - slot / 2 + 1}" y="${T}" width="${slot - 2}" height="${base - T}" rx="5" style="fill-opacity:.0001" data-tip="${esc(tips[i])}"/>`;
+    }
+    o += `<line class="axis" x1="${L}" x2="${W - R}" y1="${base}" y2="${base}"/>` + xLabels(n, xOf, base + 17);
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="Per-run values over ${n} runs">${o}</svg></div>`;
+  }
+  const unstableSeries = [['failed', 'Failed'], ['known defect', 'Known defects'], ['flaky', 'Flaky']].map(([k, lbl]) => ({
+    key: k, label: lbl, color: toneVar(k),
+    values: H.map(r => k === 'failed' ? r.metrics.failed : k === 'flaky' ? r.metrics.flaky : r.metrics.knownDefects) }));
+  // Per-test stability across recorded runs: only tests that were ever flaky or failed.
+  const stability = tests.map(t => {
+    const hist = H.map(r => r.results[t.key] ?? null);
+    const seen = hist.filter(Boolean);
+    const flakyN = seen.filter(s => s === 'flaky').length, failN = seen.filter(s => s === 'failed').length;
+    return { t, hist, runs: seen.length, flakyRate: pct(flakyN, seen.length), failRate: pct(failN, seen.length) };
+  }).filter(r => r.flakyRate || r.failRate).sort((a, b) => (b.flakyRate + b.failRate) - (a.flakyRate + a.failRate));
+  const trendsHtml = `<section class="block" id="trends">
+    <div class="block-head"><div><div class="eyebrow">Section 4</div><h2>Trends &amp; stability</h2>
+      <p>${plural(H.length, 'comparable run')} recorded locally in <span class="mono">test-history/</span> (same projects as this run${DATA.historyTotal > H.length ? `; ${DATA.historyTotal - H.length} run(s) with other projects excluded` : ''}).${H.length < 2 ? ' Trends appear from the second run.' : ''}</p></div></div>
+    <div class="grid g-3">
+      <div class="card"><h3>Pass rate</h3><div class="sub">Passed ÷ executed, per run</div>${lineChart(H.map(r => r.metrics.passRate), H.map((r, i) => `${runLabel(r, i)}\nPass rate ${r.metrics.passRate}% (${r.metrics.passed}/${r.metrics.executed})\nExecution ${r.executionStatus} · Release ${r.releaseReadiness}`))}</div>
+      <div class="card"><h3>Run duration</h3><div class="sub">Wall-clock time per run</div>${columnChart([{ label: 'Duration', color: 'var(--accent)', values: H.map(r => Math.round(r.durationMs / 1000)) }], H.map((r, i) => `${runLabel(r, i)}\nDuration ${fmtMs(r.durationMs)} · avg ${fmtMs(r.metrics.avgDurationMs)} per test`), v => `${v}s`)}</div>
+      <div class="card"><h3>Unstable results per run</h3><div class="sub">Failed, known-defect and flaky executions</div>
+        <div class="chart-legend">${unstableSeries.map(s => `<span><span class="dot" style="background:${s.color}"></span>${s.label}</span>`).join('')}</div>
+        ${columnChart(unstableSeries, H.map((r, i) => `${runLabel(r, i)}\nFailed ${r.metrics.failed} · Known defects ${r.metrics.knownDefects} · Flaky ${r.metrics.flaky}`))}</div>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden;margin-top:16px"><div style="padding:16px 20px 6px"><h3>Test stability</h3><div class="sub">Tests that were flaky or failed in at least one recorded run, most unstable first. Each cell is one run (oldest → newest); hover for the status.</div></div>
+      ${stability.length ? `<div class="table-wrap"><table><thead><tr><th>Test</th><th>Scenario</th><th class="c">Runs</th><th class="c">Flaky rate</th><th class="c">Failure rate</th><th>History</th></tr></thead><tbody>
+        ${stability.map(r => `<tr><td class="mono"><a href="#t-${esc(r.t.key)}" data-open="${esc(r.t.key)}">${esc(label(r.t))}</a></td><td>${esc(r.t.title)}</td><td class="c">${r.runs}</td>
+          <td class="c">${r.flakyRate ? badge('flaky', `${r.flakyRate}%`, true) : '0%'}</td><td class="c">${r.failRate ? badge('failed', `${r.failRate}%`, true) : '0%'}</td>
+          <td><div class="strip">${r.hist.map((h, i) => h ? `<span style="background:${toneVar(h)}" data-tip="${esc(`${runLabel(H[i], i)}\n${st(h).label}`)}"></span>` : `<span class="none" data-tip="${esc(`${runLabel(H[i], i)}\nNot in this run`)}"></span>`).join('')}</div></td></tr>`).join('')}
+      </tbody></table></div>` : `<div style="padding:4px 20px 18px" class="muted">${badge('passed', 'Stable', true)} No test was flaky or failed in the ${plural(H.length, 'recorded run')}. (Known defects are listed under Defects &amp; risks.)</div>`}
+    </div></section>`;
+
+  // ---------- Defects & risks ----------
+  const risks = [];
+  const reqOf = t => t.requirement ? `Req ${t.requirement}` : (t.relatedTo ?? '—');
+  const sevCell = t => sevOf(t) ? `<span class="prio ${esc(sevOf(t))}">${esc(sevOf(t))}</span>${t.severity ? '' : ' <span class="faint" style="font-size:11px">(priority)</span>'}` : '—';
+  tests.filter(t => t.status === 'failed').forEach(t => risks.push({ impact: isHigh(t) ? 'blocker' : 'risk', type: badge('failed', 'Failure', true), sev: sevCell(t), item: label(t), req: reqOf(t), text: t.actual, key: t.key }));
+  tests.filter(t => t.status === 'known defect').forEach(t => risks.push({ impact: isHigh(t) ? 'blocker' : 'risk', type: badge('known defect', t.defectId ? `Defect ${t.defectId}` : 'Known defect', true), sev: sevCell(t), item: label(t), req: reqOf(t), text: t.knownIssue, key: t.key }));
+  tests.filter(t => t.status === 'blocked').forEach(t => risks.push({ impact: 'blocker', type: badge('blocked', null, true), sev: sevCell(t), item: label(t), req: reqOf(t), text: t.actual, key: t.key }));
+  reqs.filter(r => !['passing', 'flaky'].includes(r.coverage)).forEach(r => risks.push({ impact: 'blocker', type: badge(r.coverage, 'Coverage', true), sev: '—', item: `Requirement ${r.id}`, req: `Req ${r.id}`, text: `Requirement is ${r.coverage}`, key: null }));
+  tests.filter(t => t.schemaDrift.length).forEach(t => risks.push({ impact: t.requirement ? 'blocker' : 'risk', type: badge('failed', 'Schema drift', true), sev: sevCell(t), item: label(t), req: reqOf(t), text: t.schemaDrift.join(' | '), key: t.key }));
+  tests.filter(t => t.status === 'flaky').forEach(t => risks.push({ impact: 'risk', type: badge('flaky', null, true), sev: sevCell(t), item: label(t), req: reqOf(t), text: t.actual, key: t.key }));
+  productTests.filter(t => t.selfHeals.length).forEach(t => risks.push({ impact: 'risk', type: badge('flaky', 'Self-heal', true), sev: sevCell(t), item: label(t), req: reqOf(t), text: t.selfHeals.join(' | '), key: t.key }));
+  productTests.filter(t => t.apiRetries.length).forEach(t => risks.push({ impact: 'risk', type: badge('flaky', 'API retry', true), sev: sevCell(t), item: label(t), req: reqOf(t), text: t.apiRetries.join(' | '), key: t.key }));
+  tests.filter(t => ['skipped', 'pending', 'not run'].includes(t.status)).forEach(t => risks.push({ impact: 'risk', type: badge(t.status, null, true), sev: sevCell(t), item: label(t), req: reqOf(t), text: t.actual, key: t.key }));
+  tests.filter(t => t.environmentIssues?.length).forEach(t => risks.push({ impact: 'info', type: badge('pending', 'Environment', true), sev: '—', item: label(t), req: reqOf(t), text: `Likely environment issue, not a product defect: ${t.environmentIssues.join(' | ')}`, key: t.key }));
+  const impactOrder = ['blocker', 'risk', 'info'];
+  risks.sort((a, b) => impactOrder.indexOf(a.impact) - impactOrder.indexOf(b.impact));
+  const risksHtml = `<section class="block" id="risks">
+    <div class="block-head"><div><div class="eyebrow">Section 5</div><h2>Defects &amp; risks</h2><p>Everything that affects release readiness, blockers first. Severity is the defect's severity, or the test's priority where none is set.</p></div></div>
+    <div class="card" style="padding:0;overflow:hidden">${risks.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>Release impact</th><th>Type</th><th>Severity</th><th>Test / item</th><th>Affected requirement</th><th>Details</th><th>Evidence</th></tr></thead><tbody>
+      ${risks.map(r => `<tr><td><span class="impact ${r.impact}">${r.impact === 'blocker' ? '✕ Blocker' : r.impact === 'risk' ? '! Risk' : 'i Info'}</span></td><td>${r.type}</td><td>${r.sev}</td>
+        <td class="mono">${esc(r.item)}</td><td class="muted">${esc(r.req)}</td><td>${esc(r.text)}</td>
+        <td>${r.key ? `<a href="#t-${esc(r.key)}" data-open="${esc(r.key)}">Open →</a>` : '—'}</td></tr>`).join('')}
+      </tbody></table></div>` : `<div style="padding:18px 20px">${badge('passed', 'None', true)} <span class="muted">No defects, failures or risks were found in this run.</span></div>`}</div></section>`;
+
   // ---------- Insights ----------
   const insights = [];
   tests.filter(t => t.status === 'failed').forEach(t => insights.push(['failed', 'Failure', `${label(t)}${t.requirement ? ` (requirement ${t.requirement})` : ''}: ${t.actual}`]));
-  tests.filter(t => t.status === 'known defect').forEach(t => insights.push(['known defect', 'Known defect', `${label(t)}: ${t.knownIssue}`]));
+  tests.filter(t => t.status === 'known defect').forEach(t => insights.push(['known defect', 'Known defect', `${label(t)}${sevOf(t) ? ` (${sevOf(t)} severity)` : ''}: ${t.knownIssue}`]));
+  tests.filter(t => t.status === 'blocked').forEach(t => insights.push(['blocked', 'Blocked', `${label(t)}: ${t.actual}`]));
   tests.filter(t => t.status === 'flaky').forEach(t => insights.push(['flaky', 'Flaky', `${label(t)}: ${t.actual}`]));
   tests.filter(t => t.environmentIssues?.length).forEach(t => insights.push(['skipped', 'Environment', `${label(t)} (${t.status}): likely environment issue, not a product defect. ${t.environmentIssues.join(' | ')}`]));
   productTests.filter(t => t.selfHeals.length).forEach(t => insights.push(['flaky', 'Self-heal', `${label(t)}: ${t.selfHeals.join(' | ')}`]));
@@ -515,18 +748,19 @@
   const untraced = tests.filter(t => !t.id || (t.scope !== 'additional' && !t.requirement));
   if (untraced.length) insights.push(['flaky', 'Traceability', `${untraced.length} test(s) have no test ID / requirement link: ${untraced.map(t => t.title).join('; ')}`]);
   const gaps = categoryRows.filter(r => r.value === 0).map(r => r.label);
+  if (Q.release.status !== 'READY') insights.unshift([Q.release.status, 'Release', `Release readiness is ${Q.release.status} although the pass rate is ${M.passRate}%: ${Q.release.findings.map(f => f.text).join('; ')}.`]);
   if (gaps.length) insights.push(['not run', 'Coverage gap', `No tests in categories: ${gaps.join(', ')}.`]);
   if (slowRows[0]) insights.push(['not run', 'Performance', `Slowest execution: ${slowRows[0].label} (${fmtMs(slowRows[0].value)}).`]);
-  if (!insights.some(i => ['failed', 'flaky', 'known defect', 'skipped'].includes(i[0]))) insights.unshift(['passed', 'All clear', `All ${executed} executed tests passed${browsers.length > 1 ? ` on ${browsers.join(', ')}` : ''}, with no self-heals or API retries, and every requirement is covered by a passing test.`]);
+  if (Q.release.status === 'READY' && !insights.some(i => ['failed', 'flaky', 'known defect', 'skipped', 'blocked'].includes(i[0]))) insights.unshift(['passed', 'All clear', `All ${executed} executed tests passed${browsers.length > 1 ? ` on ${browsers.join(', ')}` : ''}, with no self-heals or API retries, and every requirement is covered by a passing test.`]);
   const insightsHtml = `<section class="block" id="insights">
-    <div class="block-head"><div><div class="eyebrow">Section 4</div><h2>Quality insights</h2><p>Derived from this run's results and runtime annotations.</p></div></div>
+    <div class="block-head"><div><div class="eyebrow">Section 6</div><h2>Quality insights</h2><p>Derived from this run's results and runtime annotations.</p></div></div>
     <div class="card"><div class="insights">${insights.map(([s, title, txt]) => `<div class="insight">${badge(s, title, true)}<span>${esc(txt)}</span></div>`).join('')}</div></div></section>`;
 
   // ---------- Traceability ----------
   const runBadges = id => (groupById[id] ?? []).map(t => `<a href="#t-${esc(t.key)}" data-open="${esc(t.key)}">${badge(t.status, browsers.includes(t.project) ? t.project : null, true)}</a>`).join('');
   const extra = Object.values(groupById).map(g => g[0]).filter(t => t.scope === 'additional');
   const trace = `<section class="block" id="trace">
-    <div class="block-head"><div><div class="eyebrow">Section 5</div><h2>Requirement traceability</h2><p>Coverage is the worst result across every browser.</p></div></div>
+    <div class="block-head"><div><div class="eyebrow">Section 7</div><h2>Requirement traceability</h2><p>Coverage is the worst result across every browser.</p></div></div>
     <div class="card" style="padding:0;overflow:hidden"><div class="table-wrap"><table>
       <thead><tr><th>Req</th><th>Requirement</th><th>Tests</th><th>Coverage</th></tr></thead><tbody>
       ${reqs.map(r => `<tr><td class="mono">${esc(r.id)}</td><td class="req-text">${esc(r.text)}</td>
@@ -544,7 +778,7 @@
   // ---------- Cross-browser matrix ----------
   const uiIds = Object.keys(groupById).filter(id => groupById[id][0].tags.includes('ui'));
   const matrix = browsers.length ? `<section class="block" id="matrix">
-    <div class="block-head"><div><div class="eyebrow">Section 6</div><h2>Cross-browser matrix</h2><p>API and framework tests are browser-independent and run once.</p></div></div>
+    <div class="block-head"><div><div class="eyebrow">Section 8</div><h2>Cross-browser matrix</h2><p>API and framework tests are browser-independent and run once.</p></div></div>
     <div class="card" style="padding:0;overflow:hidden"><div class="table-wrap"><table>
       <thead><tr><th>Test</th><th>Scenario</th>${browsers.map(b => `<th class="c">${esc(b)}</th>`).join('')}<th class="c">Overall</th></tr></thead><tbody>
       ${uiIds.map(id => {
@@ -557,10 +791,10 @@
       </tbody></table></div></div></section>` : '';
 
   // ---------- Test results ----------
-  const statuses = ['all', 'passed', 'failed', 'flaky', 'known defect', 'skipped'];
+  const statuses = ['all', 'passed', 'failed', 'flaky', 'known defect', 'skipped', 'blocked', 'pending'];
   const modules = [...new Set(tests.map(t => t.module).filter(Boolean))];
   const resultsShell = `<section class="block" id="results">
-    <div class="block-head"><div><div class="eyebrow">Section 7</div><h2>Test results</h2><p>Every execution with its evidence: screenshot, video, trace or API exchange.</p></div></div>
+    <div class="block-head"><div><div class="eyebrow">Section 9</div><h2>Test results</h2><p>Every execution with its evidence: screenshot, video, trace or API exchange.</p></div></div>
     <div class="toolbar">
       <div class="seg" role="group" aria-label="Status">${statuses.map(s => `<button data-status="${s}" aria-pressed="${s === 'all'}">${s === 'all' ? `All ${tests.length}` : `${st(s).label} ${count(s)}`}</button>`).join('')}</div>
       <select id="f-layer" aria-label="Layer"><option value="">All layers</option><option value="api">API</option><option value="ui">UI</option><option value="framework">Framework</option></select>
@@ -606,6 +840,7 @@
           ${kv('Module', esc(t.module))}
           ${kv('Tags', t.tags.map(g => `<span class="tag">${esc(g)}</span>`).join(''))}
           ${kv('Priority', t.priority ? `<span class="prio ${esc(t.priority)}">${esc(t.priority)}</span>` : '')}
+          ${kv('Defect severity', t.severity ? `<span class="prio ${esc(t.severity)}">${esc(t.severity)}</span>${t.defectId ? ` · <span class="mono">${esc(t.defectId)}</span>` : ''}` : '')}
           ${kv('Preconditions', esc(t.preconditions))}
           ${kv('Test data', esc(t.testData))}
           ${kv('Expected result', esc(t.expected))}
@@ -619,7 +854,7 @@
 
   // ---------- Environment ----------
   const envHtml = `<section class="block" id="env">
-    <div class="block-head"><div><div class="eyebrow">Section 8</div><h2>Execution environment</h2></div></div>
+    <div class="block-head"><div><div class="eyebrow">Section 10</div><h2>Execution environment</h2></div></div>
     <div class="card"><dl class="kv">
       ${kv('Base URL', `<span class="mono">${esc(env.baseURL ?? '—')}</span>`)}
       ${kv('Projects', env.projects.map(p => `<span class="tag">${esc(p)}</span>`).join(''))}
@@ -635,7 +870,7 @@
   const footer = `<footer><span>Generated from real Playwright results by <span class="mono">reporters/dashboard/dashboard-reporter.ts</span></span>
     ${DATA.playwrightReportHref ? `<a href="${esc(DATA.playwrightReportHref)}">Open the Playwright HTML report →</a>` : ''}</footer>`;
 
-  app.innerHTML = `<div class="shell">${sidebar}<main>${hero}${planHtml}${setsHtml}${charts}${insightsHtml}${trace}${matrix}${resultsShell}${envHtml}${footer}</main></div>`;
+  app.innerHTML = `<div class="shell">${sidebar}<main>${hero}${planHtml}${setsHtml}${charts}${trendsHtml}${risksHtml}${insightsHtml}${trace}${matrix}${resultsShell}${envHtml}${footer}</main></div>`;
 
   // ---------- Behaviour ----------
   const state = { status: 'all', layer: '', project: '', module: '', q: '' };

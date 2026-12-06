@@ -72,6 +72,11 @@ export const TEST_SETS: TestSetDefinition[] = [
         objective: "Invalid spreadsheet or database rows fail fast with a precise location.",
         technique: "Negative tests with a generated workbook and the seed database",
     },
+    {
+        id: "TS-12", name: "Framework: report quality gate", file: "tests/framework/qualityGate.spec.ts",
+        objective: "Execution status and release readiness follow the documented rules; a high pass rate never hides a critical defect or a coverage gap.",
+        technique: "Unit tests of the verdict rules and metrics (reporters/dashboard/quality.ts)",
+    },
 ];
 
 export interface PlanSection {
@@ -139,6 +144,7 @@ export const TEST_PLAN = {
                 "No failed tests; flaky tests investigated and classified (product, test or environment)",
                 "Known defects reproduced, tracked with test.fail() and reported",
                 "No unreviewed self-heals or schema drift",
+                "Release readiness READY (or READY WITH RISKS with every risk accepted); rules are shown in the report",
             ],
         },
         {
@@ -155,7 +161,8 @@ export const TEST_PLAN = {
             title: "Defect management",
             items: [
                 "Failures carry the reason, steps, screenshot, video and trace in this report",
-                "Known defect BVA-01 (TC-API-09): empty email returns a stored user's personal details, kept as an expected failure until fixed",
+                "Known defects are tracked with knownDefect({ id, severity, summary }) (test.fail() + severity); an open Critical/High defect makes the release NOT READY",
+                "Known defect BVA-01 (TC-API-09, High): empty email returns a stored user's personal details, kept as an expected failure until fixed",
             ],
         },
         {

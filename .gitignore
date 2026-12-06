@@ -13,3 +13,6 @@ node_modules/
 
 # OS specific files
 .DS_Store
+
+# Dashboard execution history (local trends; see reporters/dashboard/quality.ts)
+/test-history/

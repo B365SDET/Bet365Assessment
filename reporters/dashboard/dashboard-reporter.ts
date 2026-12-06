@@ -6,6 +6,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { TEST_PLAN, TEST_SETS } from "../../tests/plan/testPlan";
+import { assessQuality, computeMetrics, type HistoryRun, readHistory, recordRun } from "./quality";
 
 /**
  * Custom Playwright reporter that builds a self-contained HTML test execution dashboard
@@ -23,13 +24,20 @@ type Options = {
     outputFile?: string;
     requirementsFile?: string;
     title?: string;
+    /** Execution history (git-ignored). Each run appends a summary; used for trends and flaky rates. */
+    historyFile?: string;
+    /** Number of runs kept in the history file. Default 30. */
+    historyLimit?: number;
 };
 
 /**
  * "known defect": a test marked with test.fail() (documented product defect) that failed as expected.
  * If such a test unexpectedly passes, it is reported as "failed" so the stale marker gets noticed.
+ * "pending":  marked test.fixme() (planned, not yet automatable).
+ * "blocked":  not executed because the run was interrupted / timed out, or skipped with a reason
+ *             starting "Blocked" (e.g. test.skip(cond, "Blocked: login service down")).
  */
-type Status = "passed" | "failed" | "flaky" | "skipped" | "not run" | "known defect";
+export type Status = "passed" | "failed" | "flaky" | "skipped" | "not run" | "known defect" | "blocked" | "pending";
 
 /** Classification taxonomy. Keep in sync with `Category` in tests/support/testMeta.ts. */
 const CATEGORY_TAXONOMY = [
@@ -54,6 +62,7 @@ class DashboardReporter implements Reporter {
     private suite!: Suite;
     private startTime = new Date();
     private assetsDir = "";
+    private runStatus: FullResult["status"] = "passed";
     private readonly attempts = new Map<string, TestResult[]>();
 
     constructor(private readonly options: Options = {}) {}
@@ -85,9 +94,27 @@ class DashboardReporter implements Reporter {
         fs.rmSync(this.assetsDir, { recursive: true, force: true });
         fs.mkdirSync(this.assetsDir, { recursive: true });
 
+        this.runStatus = result.status;
         const tests = this.suite.allTests().map(test => this.describeTest(test, rootDir, outputDir));
         const requirements = this.loadRequirements(rootDir, tests);
         const testSets = this.buildTestSets(tests);
+        const metrics = computeMetrics(tests, requirements, testSets);
+        const quality = assessQuality(tests, requirements, result.status, metrics);
+        const projects = [...new Set(tests.map(t => t.project))];
+
+        // History: previous runs + this one. Written before rendering so the report includes this run.
+        const historyFile = path.resolve(rootDir, this.options.historyFile ?? "test-history/history.json");
+        const thisRun: HistoryRun = {
+            startTime: this.startTime.toISOString(),
+            durationMs: result.duration,
+            commit: git("rev-parse --short HEAD") ?? null,
+            projects,
+            executionStatus: quality.execution.status,
+            releaseReadiness: quality.release.status,
+            metrics,
+            results: Object.fromEntries(tests.map(t => [t.key, t.status])),
+        };
+        const history = tests.length ? recordRun(historyFile, thisRun, this.options.historyLimit ?? 30) : readHistory(historyFile);
 
         const data = {
             title: this.options.title ?? "Test Execution Dashboard",
@@ -101,7 +128,7 @@ class DashboardReporter implements Reporter {
                 node: process.version,
                 os: `${os.type()} ${os.release()} (${os.arch()})`,
                 // Projects that actually ran (e.g. --project=chromium), not every project in the config.
-                projects: [...new Set(tests.map(t => t.project))],
+                projects,
                 baseURL: this.config.projects[0]?.use?.baseURL,
                 workers: this.config.workers,
                 retries: this.config.projects[0]?.retries ?? 0,
@@ -111,6 +138,11 @@ class DashboardReporter implements Reporter {
                 uncommittedChanges: !!git("status --porcelain"),
             },
             categoryTaxonomy: CATEGORY_TAXONOMY,
+            metrics,
+            quality,
+            // Trends only compare runs with the same project set (an API-only run is not comparable to a full run).
+            history: history.filter(h => h.projects.slice().sort().join() === projects.slice().sort().join()),
+            historyTotal: history.length,
             requirements,
             plan: TEST_PLAN,
             testSets,
@@ -131,6 +163,8 @@ class DashboardReporter implements Reporter {
         const last = attempts.at(-1);
         const annotation = (type: string) => test.annotations.find(a => a.type === type)?.description;
         const status = this.statusOf(test, last);
+        const fromAttempts = (type: string) =>
+            attempts.flatMap(a => a.annotations ?? []).find(an => an.type === type)?.description;
         const firstFailure = attempts.find(a => a.status === "failed" || a.status === "timedOut");
         const error = (last?.status === "passed" ? firstFailure : last)?.errors[0];
         // Runtime classification added by the fixture (tests/fixtures.ts) on any failed attempt.
@@ -167,6 +201,9 @@ class DashboardReporter implements Reporter {
             schemaBaselineMissing: runtime("schema-baseline-missing"),
             module: annotation("module") ?? null,
             priority: annotation("priority") ?? null,
+            // Severity of a known defect (tests/support/knownDefect.ts); falls back to priority in the quality rules.
+            severity: annotation("severity") ?? fromAttempts("severity") ?? null,
+            defectId: annotation("defect-id") ?? fromAttempts("defect-id") ?? null,
             preconditions: annotation("preconditions") ?? null,
             testData: annotation("test-data") ?? null,
             expected: annotation("expected") ?? null,
@@ -193,7 +230,11 @@ class DashboardReporter implements Reporter {
     }
 
     private statusOf(test: TestCase, last?: TestResult): Status {
-        if (!last) return "not run";
+        const annotations = [...test.annotations, ...(last?.annotations ?? [])];
+        const notExecuted = !last || last.status === "skipped";
+        if (notExecuted && annotations.some(a => a.type === "fixme")) return "pending";
+        if (notExecuted && annotations.some(a => a.type === "skip" && /^blocked\b/i.test(a.description ?? ""))) return "blocked";
+        if (!last) return this.runStatus === "interrupted" || this.runStatus === "timedout" ? "blocked" : "not run";
         if (test.expectedStatus === "failed") {
             return test.outcome() === "expected" ? "known defect" : "failed";
         }
@@ -239,6 +280,10 @@ class DashboardReporter implements Reporter {
                 return `Defect reproduced: ${firstLine}`;
             case "skipped":
                 return "Not executed (skipped)";
+            case "pending":
+                return "Not executed: pending (test.fixme)";
+            case "blocked":
+                return "Not executed: blocked";
             default:
                 return "Not executed";
         }

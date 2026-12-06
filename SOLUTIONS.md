@@ -29,6 +29,7 @@ Tags allow slices of the suite, e.g. `--grep @api`, `--grep @critical`, `--grep 
 | `AI_HEALING=on` | When every locator strategy fails, ask Claude for a replacement selector (reported, never applied). Needs Anthropic credentials. |
 | `UPDATE_SCHEMAS=1` | Record/merge API schema baselines instead of checking them. |
 | `SCHEMA_DRIFT=fail` | Make schema drift fail the test (default: report only). |
+| `DASHBOARD_HISTORY=off` | Do not record this run in `test-history/` (trends and flaky rates). |
 | `TEST_DATA_DB=/path/file.db` | Read data-driven UI cases from an existing SQLite file instead of `tests/data/seed.sql`. |
 | `API_RETRY_BASE_MS` | Base backoff for API retries (default 500 ms, doubled per attempt). |
 
@@ -40,15 +41,50 @@ The folder is self-contained: screenshots, video recordings and traces are copie
 
 | Section | What it shows (all derived from the run) |
 |---|---|
+| Quality gate | Two separate verdicts: **Execution status** (PASS / FAIL / PARTIAL / INCOMPLETE / BLOCKED: did the run execute completely and cleanly?) and **Release readiness** (READY / READY WITH RISKS / NOT READY: is the product fit to release?), each with the reasons that triggered it. The rules are shown in the report ("How these verdicts are decided"). A high pass rate never hides a Critical/High failure, an open Critical/High known defect or a requirement without passing coverage. |
 | 1. Test plan | Objective, scope in/out, approach, test data, entry/exit criteria, risks, defect management, deliverables (authored in [tests/plan/testPlan.ts](./tests/plan/testPlan.ts)) plus live counts for this run |
-| 2. Test sets | 11 collapsible test sets (TS-01..TS-11), each with objective, design technique and spec file. Expanding a set lists its test cases; expanding a case shows scenario, requirement, type, priority, preconditions, test data, steps, expected result and the actual result per browser (linked to the execution details). Expand/collapse-all buttons. |
-| KPIs | Total / passed / failed / flaky / known defects / skipped, pass rate, requirements, browsers, **self-heals**, **API retries**, **schema drift** |
-| Charts | Status distribution, API / UI / framework split, priority mix, coverage per test category (gaps flagged), slowest 10 tests |
+| 2. Test sets | 12 collapsible test sets (TS-01..TS-12), each with objective, design technique and spec file. Expanding a set lists its test cases; expanding a case shows scenario, requirement, type, priority, preconditions, test data, steps, expected result and the actual result per browser (linked to the execution details). Expand/collapse-all buttons. |
+| KPIs | Pass rate, total, passed, failed, known defects, flaky; failure rate, execution completion, requirements coverage, scenario coverage, total and average duration, **automation reliability** (outcome on the first attempt with no heal or retry), **flaky count from history**, skipped, blocked, pending, self-heals, API retries, schema drift. Hover a tile for its formula. |
+| 3. Analytics | Execution-status doughnut (passed, failed, skipped, blocked and pending always listed, 0 shown honestly), results per test set, **grouped bar chart of test categories × status** (empty categories flagged as gaps), slowest 10, layer split, priority mix |
+| 4. Trends & stability | From the local run history: pass rate, run duration, and failed / known-defect / flaky executions per run; a per-test stability table (flaky rate, failure rate, one cell per run) |
+| 5. Defects & risks | Every finding that affects release readiness, blockers first: type, severity, affected requirement, details and a link to the evidence |
 | Quality insights | Failures, known defects, flaky tests, likely environment issues (5xx during a failed attempt), **self-heals and AI locator suggestions, API retries, schema drift, missing baselines**, uncovered requirements, untraced tests, category gaps |
 | Requirement traceability | Each `##` section of REQUIREMENTS.md → linked tests with a status per browser → coverage verdict (worst result over all browsers); separate table for additional coverage |
 | Cross-browser matrix | Every UI test × chromium / firefox / webkit, with status and duration per browser |
 | Test results | Filterable by status, layer, **browser/project**, module and text. Per test: metadata, expected vs actual, steps, failure reason, heal / retry / drift details, and **evidence: screenshot, video recording, trace** (UI) or masked request/response (API) |
 | Environment | Base URL, projects, Playwright/Node/OS, workers (parallel), retries, CI, git branch and commit |
+
+**Status colours** are fixed and always paired with an icon and a label: green = passed / ready, red = failed / critical
+(known defects are red with a ⚑ icon), yellow = warning / at risk (flaky, PARTIAL, READY WITH RISKS), blue = info / in progress
+(pending, INCOMPLETE), gray = skipped / not executed. *Pending* is a `test.fixme()` test; *blocked* is a test not executed because the
+run was interrupted or timed out, or one skipped with a reason starting "Blocked". Light and dark themes; motion is disabled for
+users who prefer reduced motion.
+
+**Verdict rules** ([reporters/dashboard/quality.ts](./reporters/dashboard/quality.ts), unit-tested in TC-FW-15..20). First match wins:
+
+| Execution status | When |
+|---|---|
+| BLOCKED | the run was interrupted or timed out, a test is blocked, or no test executed |
+| FAIL | at least one test failed unexpectedly (after retries) |
+| INCOMPLETE | no failures, but tests were skipped, pending or not run |
+| PARTIAL | everything executed without unexpected failures, but there were flaky tests, known defects, self-heals, API retries or schema drift |
+| PASS | every test executed and passed on its first attempt |
+
+| Release readiness | When |
+|---|---|
+| NOT READY | execution BLOCKED; a Critical/High failure or open known defect; a requirement without passing coverage on every browser; schema drift on a requirement's API |
+| READY WITH RISKS | only Medium/Low failures or defects, flaky tests, self-heals, API retries, other schema drift, or tests not executed |
+| READY | none of the above |
+
+Severity is the known-defect severity where one is set, otherwise the test's priority. Known defects are declared with
+`knownDefect({ id, severity, summary })` ([tests/support/knownDefect.ts](./tests/support/knownDefect.ts)), which wraps `test.fail()`.
+With the current suite the run reads **Execution PARTIAL, Release NOT READY**: everything passes, but BVA-01 (TC-API-09,
+High severity: empty email returns a stored user's personal details) is still open.
+
+**Execution history.** Each run appends a summary (metrics, verdicts, status per test) to `test-history/history.json`,
+which is git-ignored and keeps the last 30 runs. Trends only compare runs with the same set of projects, so an API-only
+run is never plotted against a full run. Set `DASHBOARD_HISTORY=off` to leave a run out. In CI, cache or persist
+`test-history/` between runs to get trends there.
 
 Traceability metadata is declared on each test with Playwright's `tag`/`annotation` details through
 [tests/support/testMeta.ts](./tests/support/testMeta.ts); runtime findings (heals, retries, drift, environment
@@ -69,6 +105,7 @@ tests/
     apiClient.ts              API client: retry/backoff, evidence, PII masking, schema-drift check
     schemaDrift.ts            response shape inference + baseline comparison
     data/excel.ts, data/db.ts data-driven sources (Excel workbook, SQLite)
+    knownDefect.ts            test.fail() + defect ID and severity (used by release readiness)
     testMeta.ts, price.ts, apiConfig.ts
   api/                        API specs + schemas/ (committed baselines)
   e2e/                        UI specs (run on 3 browsers)
@@ -119,7 +156,7 @@ Every test has its own browser context, so tests share no state.
 **Recording and evidence.** `video: 'on'` and `screenshot: 'on'` for every UI test, `trace: 'retain-on-failure'`.
 All three are embedded in the dashboard (video plays inline).
 
-**Framework self-tests** (`tests/framework`, TC-FW-01..14): offline, deterministic tests that prove the framework does
+**Framework self-tests** (`tests/framework`, TC-FW-01..20): offline, deterministic tests that prove the framework does
 what the reports claim: primary vs healed vs failed lookups (with a stubbed AI suggester), retry against a local HTTP
 server (503 → 503 → 200 recovered; POST not retried; 405 not retried), schema comparison (rename, type change,
 empty arrays, merged baselines) and data-source validation.

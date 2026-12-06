@@ -1,6 +1,7 @@
 import { test, expect, APIResponse } from "@playwright/test";
 import { randomUUID } from "crypto";
 import { meta } from "../support/testMeta";
+import { knownDefect } from "../support/knownDefect";
 import { apiGet, apiRequest } from "../support/apiClient";
 import { API_BASE_URL } from "../support/apiConfig";
 
@@ -115,7 +116,11 @@ test.describe("getUserDetailByEmail input validation", () => {
         // KNOWN DEFECT: the API currently returns 200 with a stored user's personal details
         // for an empty email. test.fail() documents it and keeps the suite green; when the defect
         // is fixed, this test "unexpectedly passes" and fails the run, prompting removal of the marker.
-        test.fail(true, "BVA-01: empty email returns 200 with a stored user's personal details (data validation / data exposure)");
+        knownDefect({
+            id: "BVA-01",
+            severity: "High",
+            summary: "empty email returns 200 with a stored user's personal details (data validation / data exposure)",
+        });
 
         const response = await apiGet(request, `${API_BASE_URL}/getUserDetailByEmail`, { email: "" });
         const body = await response.json();
