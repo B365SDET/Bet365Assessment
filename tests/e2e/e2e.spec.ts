@@ -1,31 +1,43 @@
-import { test, expect } from '@playwright/test';
-import { PageObject } from '../pageObjects/PageObject';
+import { test, expect, type Page } from '@playwright/test';
+import { e2eUrls } from '../utilities/e2eUrls';
 
-// 1.3 FIXME
+// Keep locators outside tests for reuse.
+const menPanel = (page: Page) => page.locator('#Men');
+const menToggle = (page: Page) => page.locator("#accordian a[href='#Men']");
+const menCategories = (page: Page) => menPanel(page).locator('li');
+const menCategory = (page: Page, name: string) => menPanel(page).getByText(name, { exact: true });
+const viewProductLink = (page: Page, productName: string) => page.locator('.product-image-wrapper').filter({ has: page.getByText(productName, { exact: true }) }).getByRole('link', { name: /View Product/ });
+const productHeading = (page: Page, productName: string) => page.getByRole('heading', { name: productName, exact: true });
+const addToCartButton = (page: Page) => page.getByRole('button', { name: /Add to cart/i });
+const viewCartLink = (page: Page) => page.getByRole('link', { name: 'View Cart', exact: true });
+const cartRow = (page: Page, productName: string) => page.getByRole('row').filter({ has: page.getByRole('link', { name: productName, exact: true }) });
+
+// 1.3 FIXME : Fixed
+// Open the Men panel and verify both required category links are visible.
 test('Mens category has the expected clothing categories', async ({ page }) => {
-  await page.goto('https://automationexercise.com/');
-
-  const po = new PageObject(page);
-
-  await page.locator(po.collapse).all();
-
-  //Expect the Tshirts and Jeans category
-  const categories = await page.locator(po.menCategories).all();
-
-  await expect(categories.length).toEqual(2);
-  let menCategories = [];
-  for (let c of categories) {
-    menCategories.push((await c.textContent())?.trim());
-  }
-
-  await expect(menCategories).toBe(["TSHIRTS", "JEANS"]);
-  
-  for (let c of categories) {
-    await expect(c).toBeVisible();
-  }
+  await page.goto(e2eUrls.home);
+  const panel = menPanel(page);
+  const toggle = menToggle(page);
+  await expect(async () => {
+    if (!(await panel.isVisible())) {
+      await toggle.press('Enter', { timeout: 2000 });
+    }
+    await expect(panel).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 8000 });
+  await expect(menCategories(page)).toHaveCount(2);
+  await expect(menCategory(page, 'Tshirts')).toBeVisible();
+  await expect(menCategory(page, 'Jeans')).toBeVisible();
 });
 
-// 1.4 FIXME
-test.skip("A user can successfully add an item to their cart", async () => {
-  
-})
+// 1.4 FIXME : Fixed
+// Add a product and verify the same product appears in the cart.
+test('A user can successfully add an item to their cart', async ({ page }) => {
+  const productName = 'Blue Top';
+  await page.goto(e2eUrls.home);
+  const productUrl = await viewProductLink(page, productName).evaluate((link: HTMLAnchorElement) => link.href);
+  await page.goto(productUrl);
+  await expect(productHeading(page, productName)).toBeVisible();
+  await addToCartButton(page).click();
+  await viewCartLink(page).click();
+  await expect(cartRow(page, productName)).toBeVisible();
+});
