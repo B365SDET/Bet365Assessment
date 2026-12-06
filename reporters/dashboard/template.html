@@ -244,6 +244,17 @@
   .gate li { display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start; }
   .gate li .bullet { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); margin: 7px 0 0 4px; }
   .gate li.plain { grid-template-columns: 14px 1fr; }
+  /* Collapsible card: closed by default, header shows what is inside. */
+  details.fold { padding: 0; overflow: hidden; }
+  details.fold + details.fold, .card + details.fold, details.fold + .card { margin-top: 16px; }
+  details.fold > summary { display: grid; grid-template-columns: 18px 1fr auto; gap: 12px; align-items: center; padding: 16px 20px; }
+  details.fold > summary:hover { background: var(--surface-2); }
+  details.fold[open] > summary { border-bottom: 1px solid var(--line); }
+  details.fold > summary h3 { margin: 0; } details.fold > summary .sub { margin: 2px 0 0; }
+  details.fold > summary .fold-hint { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  details.fold > summary .fold-hint::after { content: "Show"; margin-left: 6px; color: var(--accent-ink); font-weight: 500; }
+  details.fold[open] > summary .fold-hint::after { content: "Hide"; }
+  details.fold > .fold-body.pad { padding: 16px 20px 18px; }
   details.rules { margin-top: 14px; }
   details.rules > summary { color: var(--accent-ink); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
   .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 12px; }
@@ -494,6 +505,11 @@
       ].map(kpiTile).join('')}
     </div></section>`;
 
+  // Collapsible card, closed by default: the summary says what is inside so the reader can decide to open it.
+  const fold = (title, sub, hint, body, pad = false) => `<details class="card fold">
+      <summary><span class="chev"></span><span><h3>${title}</h3>${sub ? `<div class="sub">${sub}</div>` : ''}</span><span class="fold-hint">${hint}</span></summary>
+      <div class="fold-body${pad ? ' pad' : ''}">${body}</div></details>`;
+
   // ---------- Test plan ----------
   const plan = DATA.plan;
   const planHtml = plan ? `<section class="block" id="plan">
@@ -511,9 +527,9 @@
         <div><b>${reqCovered}/${reqs.length}</b><span>requirements covered</span></div>
       </div>
     </div>
-    <div class="grid g-3" style="margin-top:16px">
-      ${plan.sections.map((sec, i) => `<div class="card plan-card"><h3><span class="num">${i + 1}</span>${esc(sec.title)}</h3><ul>${sec.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul></div>`).join('')}
-    </div></section>` : '';
+    ${fold('Plan details', esc(plan.sections.map(s => s.title).join(' · ')), plural(plan.sections.length, 'section'),
+      `<div class="grid g-3">${plan.sections.map((sec, i) => `<div class="card plan-card"><h3><span class="num">${i + 1}</span>${esc(sec.title)}</h3><ul>${sec.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul></div>`).join('')}</div>`, true)}
+    </section>` : '';
 
   // ---------- Test sets ----------
   const caseHtml = tc => `<details class="case">
@@ -699,13 +715,12 @@
         <div class="chart-legend">${unstableSeries.map(s => `<span><span class="dot" style="background:${s.color}"></span>${s.label}</span>`).join('')}</div>
         ${columnChart(unstableSeries, H.map((r, i) => `${runLabel(r, i)}\nFailed ${r.metrics.failed} · Known defects ${r.metrics.knownDefects} · Flaky ${r.metrics.flaky}`))}</div>
     </div>
-    <div class="card" style="padding:0;overflow:hidden;margin-top:16px"><div style="padding:16px 20px 6px"><h3>Test stability</h3><div class="sub">Tests that were flaky or failed in at least one recorded run, most unstable first. Each cell is one run (oldest → newest); hover for the status.</div></div>
-      ${stability.length ? `<div class="table-wrap"><table><thead><tr><th>Test</th><th>Scenario</th><th class="c">Runs</th><th class="c">Flaky rate</th><th class="c">Failure rate</th><th>History</th></tr></thead><tbody>
+    ${stability.length ? fold('Test stability', 'Tests that were flaky or failed in at least one recorded run, most unstable first. Each cell is one run (oldest → newest); hover for the status.', plural(stability.length, 'unstable test'), `<div class="table-wrap"><table><thead><tr><th>Test</th><th>Scenario</th><th class="c">Runs</th><th class="c">Flaky rate</th><th class="c">Failure rate</th><th>History</th></tr></thead><tbody>
         ${stability.map(r => `<tr><td class="mono"><a href="#t-${esc(r.t.key)}" data-open="${esc(r.t.key)}">${esc(label(r.t))}</a></td><td>${esc(r.t.title)}</td><td class="c">${r.runs}</td>
           <td class="c">${r.flakyRate ? badge('flaky', `${r.flakyRate}%`, true) : '0%'}</td><td class="c">${r.failRate ? badge('failed', `${r.failRate}%`, true) : '0%'}</td>
           <td><div class="strip">${r.hist.map((h, i) => h ? `<span style="background:${toneVar(h)}" data-tip="${esc(`${runLabel(H[i], i)}\n${st(h).label}`)}"></span>` : `<span class="none" data-tip="${esc(`${runLabel(H[i], i)}\nNot in this run`)}"></span>`).join('')}</div></td></tr>`).join('')}
-      </tbody></table></div>` : `<div style="padding:4px 20px 18px" class="muted">${badge('passed', 'Stable', true)} No test was flaky or failed in the ${plural(H.length, 'recorded run')}. (Known defects are listed under Defects &amp; risks.)</div>`}
-    </div></section>`;
+      </tbody></table></div>`) : `<div class="card" style="margin-top:16px"><h3>Test stability</h3><div class="muted">${badge('passed', 'Stable', true)} No test was flaky or failed in the ${plural(H.length, 'recorded run')}. (Known defects are listed under Defects &amp; risks.)</div></div>`}
+    </section>`;
 
   // ---------- Defects & risks ----------
   const risks = [];
@@ -767,19 +782,19 @@
         <td class="tests-cell">${r.testIds.length ? r.testIds.map(id => `<div><span class="mono">${esc(id)}</span>${runBadges(id)}</div>`).join('') : '<span class="faint">—</span>'}</td>
         <td>${badge(r.coverage, null)}</td></tr>`).join('')}
       </tbody></table></div></div>
-    ${extra.length ? `<div class="card" style="padding:0;overflow:hidden;margin-top:16px"><div style="padding:16px 20px 4px"><h3>Additional coverage</h3><div class="sub">Beyond REQUIREMENTS.md: negative, boundary, edge, data-driven and framework tests</div></div>
+    ${extra.length ? fold('Additional coverage', 'Beyond REQUIREMENTS.md: negative, boundary, edge, data-driven and framework tests', plural(extra.length, 'test case'), `
       <div class="table-wrap"><table><thead><tr><th>Test</th><th>Scenario</th><th>Related to</th><th>Categories</th><th>Results</th></tr></thead><tbody>
       ${extra.map(t => `<tr><td class="mono">${esc(t.id)}</td><td>${esc(t.title)}</td><td class="muted">${esc(t.relatedTo ?? '')}</td>
         <td>${t.tags.filter(g => DATA.categoryTaxonomy.includes(g)).map(g => `<span class="tag">${esc(g)}</span>`).join('')}</td>
         <td class="tests-cell"><div>${runBadges(t.id ?? t.title)}</div></td></tr>`).join('')}
-      </tbody></table></div></div>` : ''}
+      </tbody></table></div>`) : ''}
     </section>`;
 
   // ---------- Cross-browser matrix ----------
   const uiIds = Object.keys(groupById).filter(id => groupById[id][0].tags.includes('ui'));
   const matrix = browsers.length ? `<section class="block" id="matrix">
     <div class="block-head"><div><div class="eyebrow">Section 8</div><h2>Cross-browser matrix</h2><p>API and framework tests are browser-independent and run once.</p></div></div>
-    <div class="card" style="padding:0;overflow:hidden"><div class="table-wrap"><table>
+    ${fold('UI tests by browser', `${esc(browsers.join(' · '))} · overall ${uiIds.filter(id => worst(groupById[id]) === 'passed').length}/${uiIds.length} passed on every browser`, plural(uiIds.length, 'UI test'), `<div class="table-wrap"><table>
       <thead><tr><th>Test</th><th>Scenario</th>${browsers.map(b => `<th class="c">${esc(b)}</th>`).join('')}<th class="c">Overall</th></tr></thead><tbody>
       ${uiIds.map(id => {
         const runs = groupById[id];
@@ -788,7 +803,7 @@
           return `<td class="c">${t ? `<a href="#t-${esc(t.key)}" data-open="${esc(t.key)}">${badge(t.status, null, true)}</a><div class="faint mono" style="font-size:11px;margin-top:3px">${fmtMs(t.durationMs)}</div>` : '<span class="faint">not run</span>'}</td>`;
         }).join('')}<td class="c">${badge(worst(runs), null, true)}</td></tr>`;
       }).join('')}
-      </tbody></table></div></div></section>` : '';
+      </tbody></table></div>`)}</section>` : '';
 
   // ---------- Test results ----------
   const statuses = ['all', 'passed', 'failed', 'flaky', 'known defect', 'skipped', 'blocked', 'pending'];
@@ -855,7 +870,7 @@
   // ---------- Environment ----------
   const envHtml = `<section class="block" id="env">
     <div class="block-head"><div><div class="eyebrow">Section 10</div><h2>Execution environment</h2></div></div>
-    <div class="card"><dl class="kv">
+    ${fold('Environment details', `${esc(env.projects.join(' · '))} · Playwright ${esc(env.playwright)}${env.branch ? ` · ${esc(env.branch)} @ ${esc(env.commit)}` : ''}`, 'Base URL, versions, workers, Git', `<dl class="kv">
       ${kv('Base URL', `<span class="mono">${esc(env.baseURL ?? '—')}</span>`)}
       ${kv('Projects', env.projects.map(p => `<span class="tag">${esc(p)}</span>`).join(''))}
       ${kv('Playwright', esc(env.playwright))}
@@ -865,7 +880,7 @@
       ${kv('Retries', esc(env.retries))}
       ${kv('CI', env.ci ? 'yes' : 'no (local run)')}
       ${kv('Git', env.branch ? `<span class="mono">${esc(env.branch)} @ ${esc(env.commit)}</span>${env.uncommittedChanges ? ' · uncommitted changes present' : ''}` : '')}
-    </dl></div></section>`;
+    </dl>`, true)}</section>`;
 
   const footer = `<footer><span>Generated from real Playwright results by <span class="mono">reporters/dashboard/dashboard-reporter.ts</span></span>
     ${DATA.playwrightReportHref ? `<a href="${esc(DATA.playwrightReportHref)}">Open the Playwright HTML report →</a>` : ''}</footer>`;
