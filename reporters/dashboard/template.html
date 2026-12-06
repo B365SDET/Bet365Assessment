@@ -3,141 +3,250 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Test Execution Dashboard</title>
+<title>Test Report</title>
 <style>
+  /* ============ Tokens (light) ============
+     Status colours are the fixed status palette (good / warning / serious / critical) and are
+     always paired with an icon + label, never colour alone. Magnitude bars use one hue (blue). */
   :root {
-    --bg: #f5f6f8; --surface: #ffffff; --surface-2: #f0f2f5; --border: #e2e5ea;
-    --text: #1b1f24; --muted: #5e6672; --accent: #2f5bd3;
-    --pass: #1f8a4c; --pass-bg: #e3f4ea; --fail: #c8322b; --fail-bg: #fbe6e4;
-    --flaky: #b26b00; --flaky-bg: #fdf0d9; --known: #7b3fc4; --known-bg: #efe6fb; --skip: #6b7280; --skip-bg: #eceef1;
-    --gap: #b26b00; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    color-scheme: light;
+    --page: #f4f5f7; --surface: #ffffff; --surface-2: #f6f7f9; --surface-3: #eceef2;
+    --ink: #191919; --ink-2: #5b6470; --ink-3: #8a929c;
+    --line: #e6e8ec; --line-strong: #d3d7de; --grid: #e7e7e7;
+    --accent: #257de0; --accent-ink: #1b64be; --accent-soft: #e8f1fc;
+    --good: #0aac23; --good-ink: #006c10; --good-soft: #e5f6e8;
+    --warning: #fbb315; --warning-ink: #8a5a00; --warning-soft: #fff4d9;
+    --serious: #f18a59; --serious-ink: #a4460f; --serious-soft: #fdece3;
+    --critical: #dc3c3d; --critical-ink: #b4282a; --critical-soft: #fde8e8;
+    --neutral: #9aa1ab; --neutral-ink: #5b6470; --neutral-soft: #eef0f3;
+    --shadow: 0 1px 2px rgba(16,24,40,.04), 0 2px 8px rgba(16,24,40,.06);
+    --radius: 14px;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0f1216; --surface: #171b21; --surface-2: #1e232b; --border: #2a313b;
-      --text: #e6e9ee; --muted: #9aa3af; --accent: #7aa2ff;
-      --pass: #4cc38a; --pass-bg: #15301f; --fail: #ff7a70; --fail-bg: #3a1a18;
-      --flaky: #f0b44c; --flaky-bg: #3a2c12; --known: #c4a1ff; --known-bg: #2c2140; --skip: #9aa3af; --skip-bg: #252b33;
-      --gap: #f0b44c; --shadow: none;
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0b0b0c; --surface: #191919; --surface-2: #202123; --surface-3: #2a2b2e;
+      --ink: #efefef; --ink-2: #a3a9b2; --ink-3: #7c838d;
+      --line: #2b2d31; --line-strong: #3a3d42; --grid: #303030;
+      --accent: #338ced; --accent-ink: #84b9f3; --accent-soft: #15273d;
+      --good-ink: #53c556; --good-soft: #14291a;
+      --warning-ink: #fbc95a; --warning-soft: #33280e;
+      --serious-ink: #f5a882; --serious-soft: #3a2218;
+      --critical-ink: #f07a7a; --critical-soft: #3a1a1a;
+      --neutral: #6f7680; --neutral-ink: #a3a9b2; --neutral-soft: #26282b;
+      --shadow: none;
     }
   }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0c; --surface: #191919; --surface-2: #202123; --surface-3: #2a2b2e;
+    --ink: #efefef; --ink-2: #a3a9b2; --ink-3: #7c838d;
+    --line: #2b2d31; --line-strong: #3a3d42; --grid: #303030;
+    --accent: #338ced; --accent-ink: #84b9f3; --accent-soft: #15273d;
+    --good-ink: #53c556; --good-soft: #14291a;
+    --warning-ink: #fbc95a; --warning-soft: #33280e;
+    --serious-ink: #f5a882; --serious-soft: #3a2218;
+    --critical-ink: #f07a7a; --critical-soft: #3a1a1a;
+    --neutral: #6f7680; --neutral-ink: #a3a9b2; --neutral-soft: #26282b;
+    --shadow: none;
+  }
+
+  /* ============ Base ============ */
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-size: 22px; margin: 0; }
-  h2 { font-size: 16px; margin: 0 0 12px; }
-  .muted { color: var(--muted); }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent-ink); text-decoration: none; } a:hover { text-decoration: underline; }
+  h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
   .mono { font-family: var(--mono); font-size: 12.5px; }
-  a { color: var(--accent); }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; box-shadow: var(--shadow); }
-  section { margin-top: 20px; }
+  .muted { color: var(--ink-2); } .faint { color: var(--ink-3); }
+  .empty { padding: 32px; text-align: center; color: var(--ink-2); }
 
-  header.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
-  .meta-line { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; font-size: 13px; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .pill.passed, .pill.passing { background: var(--pass-bg); color: var(--pass); }
-  .pill.failed, .pill.failing { background: var(--fail-bg); color: var(--fail); }
-  .pill.flaky { background: var(--flaky-bg); color: var(--flaky); }
-  .pill.known-defect { background: var(--known-bg); color: var(--known); }
-  .kpi.known .value { color: var(--known); }
-  .pill.skipped, .pill.not-run, .pill.not-covered, .pill.partially-executed, .pill.interrupted, .pill.timedout { background: var(--skip-bg); color: var(--skip); }
-  .pill.big { font-size: 14px; padding: 6px 14px; }
-  .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; margin: 2px 4px 2px 0; }
-  .prio-Critical { color: var(--fail); font-weight: 600; } .prio-High { color: var(--flaky); font-weight: 600; }
+  /* ============ Shell: sidebar + main ============ */
+  .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+  .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); padding: 20px 14px; display: flex; flex-direction: column; gap: 18px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+  .brand .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .brand b { display: block; font-size: 14px; } .brand span { font-size: 12px; color: var(--ink-2); }
+  .side nav { display: grid; gap: 2px; }
+  .side nav a { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; color: var(--ink-2); font-weight: 500; }
+  .side nav a:hover { background: var(--surface-2); color: var(--ink); text-decoration: none; }
+  .side nav a.active { background: var(--accent-soft); color: var(--accent-ink); }
+  .side nav .count { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .side .group-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); padding: 0 10px; margin-bottom: 4px; }
+  .side .foot { margin-top: auto; display: grid; gap: 10px; }
+  .theme { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+  .theme button { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 12px; padding: 5px 0; border-radius: 6px; cursor: pointer; }
+  .theme button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+  main { min-width: 0; padding: 28px 32px 64px; max-width: 1360px; }
+  section.block { margin-top: 36px; }
+  .block-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .block-head h2 { font-size: 19px; }
+  .block-head p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
+  .eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); font-weight: 600; }
 
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-  .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .kpi .value { font-size: 28px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .kpi .sub { font-size: 12px; color: var(--muted); }
-  .kpi.pass .value { color: var(--pass); } .kpi.fail .value { color: var(--fail); } .kpi.flaky .value { color: var(--flaky); }
+  /* ============ Cards ============ */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+  .card h3 { font-size: 14px; margin-bottom: 2px; }
+  .card .sub { font-size: 12.5px; color: var(--ink-2); margin-bottom: 14px; }
+  .grid { display: grid; gap: 16px; }
+  .g-2 { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
+  .g-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
-  .donut-wrap { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
-  .legend div { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; }
-  .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-  .bar-row { display: grid; grid-template-columns: minmax(90px, 32%) 1fr 64px; gap: 10px; align-items: center; margin: 6px 0; font-size: 13px; }
-  .bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar { height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
-  .bar > span { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
-  .bar-row .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-  .bar-row.zero .name { color: var(--gap); }
-  .bar-row.zero .num { color: var(--gap); font-weight: 600; }
+  /* ============ Hero ============ */
+  .hero { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; }
+  .hero h1 { font-size: 28px; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip-meta { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
+  .verdict { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+  .verdict .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px; }
+  .verdict b { display: block; font-size: 16px; } .verdict span { font-size: 12.5px; color: var(--ink-2); }
 
-  .insights li { margin: 6px 0; }
-  .insights .sev { font-weight: 700; font-size: 11px; text-transform: uppercase; margin-right: 6px; }
-  .sev.high { color: var(--fail); } .sev.defect { color: var(--known); } .sev.environment { color: var(--skip); } .sev.medium { color: var(--flaky); } .sev.info { color: var(--accent); } .sev.ok { color: var(--pass); }
+  /* ============ KPIs ============ */
+  .kpi-row { display: grid; grid-template-columns: minmax(300px, 1.4fr) repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-top: 24px; }
+  .kpi { padding: 16px 18px; }
+  .kpi .label { font-size: 12px; color: var(--ink-2); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .kpi .value { font-size: 30px; font-weight: 700; margin-top: 4px; line-height: 1.15; }
+  .kpi .note { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+  .kpi.hero-kpi .value { font-size: 42px; }
+  .kpi-row-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-top: 16px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 
+  /* Stacked status bar: 2px surface gap between segments, rounded ends */
+  .stack { display: flex; gap: 2px; height: 10px; margin-top: 14px; }
+  .stack > span { height: 100%; border-radius: 3px; min-width: 4px; }
+  .stack.thin { height: 8px; margin-top: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12.5px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; } .legend b { color: var(--ink); font-weight: 600; }
+
+  /* ============ Status badges (icon + label; text in ink) ============ */
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink); background: var(--neutral-soft); border: 1px solid transparent; }
+  .badge .i { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 9.5px; font-weight: 800; color: #fff; background: var(--neutral); }
+  .badge.good { background: var(--good-soft); } .badge.good .i { background: var(--good); }
+  .badge.warning { background: var(--warning-soft); } .badge.warning .i { background: var(--warning); color: #0b0b0b; }
+  .badge.serious { background: var(--serious-soft); } .badge.serious .i { background: var(--serious); }
+  .badge.critical { background: var(--critical-soft); } .badge.critical .i { background: var(--critical); }
+  .badge.sm { font-size: 11.5px; padding: 1px 8px 1px 5px; } .badge.sm .i { width: 13px; height: 13px; font-size: 8.5px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); font-size: 11.5px; margin: 2px 4px 2px 0; color: var(--ink-2); }
+  .prio { font-size: 12px; font-weight: 600; } .prio.Critical { color: var(--critical-ink); } .prio.High { color: var(--serious-ink); } .prio.Medium { color: var(--ink-2); } .prio.Low { color: var(--ink-3); }
+
+  /* ============ Charts ============ */
+  .donut { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  .donut .legend { flex-direction: column; gap: 8px; margin: 0; font-size: 13px; }
+  .bars { display: grid; gap: 9px; }
+  .bar-row { display: grid; grid-template-columns: minmax(110px, 36%) 1fr 64px; gap: 12px; align-items: center; font-size: 13px; padding: 2px 0; border-radius: 6px; }
+  .bar-row:hover { background: var(--surface-2); }
+  .bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+  .bar-row .track { height: 12px; border-left: 1px solid var(--line-strong); display: flex; align-items: center; }
+  .bar-row .fill { height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); }
+  .bar-row .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 12.5px; }
+  .bar-row.gap .num { color: var(--warning-ink); font-weight: 600; }
+  .set-row { display: grid; grid-template-columns: 52px minmax(140px, 1fr) minmax(120px, 1.2fr) 40px; gap: 12px; align-items: center; font-size: 13px; padding: 5px 0; border-radius: 6px; }
+  .set-row:hover { background: var(--surface-2); }
+  .set-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .set-row .num { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  /* Tooltip */
+  #tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12px; padding: 6px 9px; border-radius: 7px; max-width: 320px; opacity: 0; transform: translateY(4px); transition: opacity .08s, transform .08s; white-space: pre-line; }
+  #tip.on { opacity: 1; transform: none; }
+
+  /* ============ Insights ============ */
+  .insights { display: grid; gap: 8px; }
+  .insight { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+
+  /* ============ Plan ============ */
+  .plan-objective { font-size: 14.5px; line-height: 1.6; margin: 0; }
+  .plan-card ul { margin: 0; padding-left: 18px; color: var(--ink); font-size: 13px; } .plan-card li { margin: 5px 0; }
+  .plan-card h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .plan-card h3 .num { width: 22px; height: 22px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11.5px; display: grid; place-items: center; }
+  .stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 16px; }
+  .stat-strip div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+  .stat-strip b { display: block; font-size: 20px; } .stat-strip span { font-size: 12px; color: var(--ink-2); }
+
+  /* ============ Accordions (test sets / cases / results) ============ */
+  details > summary { list-style: none; cursor: pointer; } details > summary::-webkit-details-marker { display: none; }
+  .chev { width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-3); transition: transform .15s; }
+  .chev::before { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
+  details[open] > summary .chev { transform: rotate(90deg); }
+  details.set { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 10px; overflow: hidden; }
+  details.set > summary { display: grid; grid-template-columns: 18px 56px 1fr minmax(120px, 220px) auto; gap: 14px; align-items: center; padding: 14px 18px; }
+  details.set > summary:hover { background: var(--surface-2); }
+  details.set[open] > summary { border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  details.set .set-title b { display: block; } details.set .set-title span { font-size: 12.5px; color: var(--ink-2); }
+  .set-body { padding: 16px 18px 18px; }
+  .meta-grid { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; font-size: 13px; margin: 0 0 14px; }
+  .meta-grid dt { color: var(--ink-2); } .meta-grid dd { margin: 0; }
+  details.case { border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; background: var(--surface); }
+  details.case > summary { display: grid; grid-template-columns: 18px 96px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; font-size: 13.5px; }
+  details.case > summary:hover { background: var(--surface-2); border-radius: 10px; }
+  details.case[open] > summary { border-bottom: 1px dashed var(--line); }
+  .case-body { padding: 14px 16px 16px 44px; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 8px 16px; font-size: 13px; margin: 0; }
+  .kv dt { color: var(--ink-2); } .kv dd { margin: 0; min-width: 0; }
+  .kv ol { margin: 0; padding-left: 18px; } .kv ol li { margin: 2px 0; }
+  .runs { display: grid; gap: 6px; } .runs > div { display: grid; grid-template-columns: 84px auto 1fr; gap: 10px; align-items: start; }
+
+  /* ============ Tables ============ */
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
-  td.req-text { white-space: pre-line; color: var(--muted); max-width: 520px; min-width: 200px; }
-  td .mono, td .pill { white-space: nowrap; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; color: var(--ink-3); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; background: var(--surface-2); }
+  tbody tr:hover td { background: var(--surface-2); }
+  td.req-text { white-space: pre-line; color: var(--ink-2); max-width: 520px; min-width: 220px; }
+  td.c { text-align: center; } td.mono, td .mono, td .badge { white-space: nowrap; }
+  .tests-cell > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0; }
 
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-  .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
-  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  input[type=search], select { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
-  input[type=search] { min-width: 220px; flex: 1; max-width: 360px; }
+  /* ============ Results ============ */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 5px 11px; border-radius: 7px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+  .btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 9px; cursor: pointer; }
+  .btn:hover { background: var(--surface-2); }
+  select, input[type=search] { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 12.5px; }
+  input[type=search] { flex: 1; min-width: 200px; max-width: 340px; }
+  details.test { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; box-shadow: var(--shadow); overflow: hidden; }
+  details.test > summary { display: grid; grid-template-columns: 18px 118px 104px 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; }
+  details.test > summary:hover { background: var(--surface-2); }
+  details.test[open] > summary { border-bottom: 1px solid var(--line); }
+  details.test .body { padding: 16px 18px 18px; display: grid; gap: 20px; }
+  details.test .body h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+  .steps ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .steps li::before { content: counter(s); width: 20px; height: 20px; border-radius: 50%; background: var(--surface-3); color: var(--ink-2); font-size: 11px; display: grid; place-items: center; }
+  .steps li.failed { color: var(--critical-ink); font-weight: 600; } .steps li.failed::before { background: var(--critical); color: #fff; }
+  pre { margin: 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; max-height: 360px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+  pre.error { border-color: var(--critical); background: var(--critical-soft); }
+  .evidence { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .evidence figure { margin: 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-width: 0; }
+  .evidence figure.wide { grid-column: 1 / -1; }
+  .evidence figcaption { font-size: 12px; color: var(--ink-2); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .evidence img, .evidence video { width: 100%; max-height: 360px; object-fit: contain; border-radius: 7px; display: block; background: #000; }
+  .flag { color: var(--serious-ink); } .flag.crit { color: var(--critical-ink); }
 
-  details.test { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 8px; box-shadow: var(--shadow); }
-  details.test > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: grid; grid-template-columns: 84px 92px 1fr auto; gap: 12px; align-items: center; }
-  details.test > summary::-webkit-details-marker { display: none; }
-  details.test[open] > summary { border-bottom: 1px solid var(--border); }
-  details.test .body { padding: 14px; display: grid; gap: 16px; }
-  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 6px 14px; font-size: 13px; }
-  .kv dt { color: var(--muted); } .kv dd { margin: 0; }
-  .steps li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
-  .steps ol { margin: 0; padding-left: 18px; }
-  .steps .failed { color: var(--fail); font-weight: 600; }
-  pre { margin: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow: auto; max-height: 360px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-  pre.error { border-color: var(--fail); color: var(--fail); }
-  .evidence img { max-width: 100%; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; display: block; }
-  .evidence figure { margin: 0 0 12px; }
-  .evidence video { max-width: 100%; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; display: block; background: #000; }
-  .matrix td.cell { text-align: center; }
-  /* ---- Test plan & test sets ---- */
-  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
-  .toc a { text-decoration: none; }
-  .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
-  .plan-grid .card { box-shadow: none; background: var(--surface-2); }
-  .plan-grid h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
-  .plan-grid ul { margin: 0; padding-left: 18px; } .plan-grid li { margin: 4px 0; }
-  details.plan > summary, details.set > summary, details.case > summary { list-style: none; cursor: pointer; }
-  details.plan > summary::-webkit-details-marker, details.set > summary::-webkit-details-marker, details.case > summary::-webkit-details-marker { display: none; }
-  .twisty::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
-  details[open] > summary .twisty::before { transform: rotate(90deg); }
-  details.set { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 10px; }
-  details.set > summary { padding: 12px 14px; display: grid; grid-template-columns: auto 64px 1fr auto; gap: 10px; align-items: center; }
-  details.set[open] > summary { border-bottom: 1px solid var(--border); background: var(--surface-2); border-radius: 10px 10px 0 0; }
-  details.set > .set-body { padding: 12px 14px; }
-  .set-meta { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; font-size: 13px; margin-bottom: 12px; }
-  .set-meta dt { color: var(--muted); } .set-meta dd { margin: 0; }
-  details.case { border: 1px solid var(--border); border-radius: 8px; margin: 6px 0; background: var(--surface); }
-  details.case > summary { padding: 9px 12px; display: grid; grid-template-columns: auto 92px 1fr auto; gap: 10px; align-items: center; font-size: 13.5px; }
-  details.case[open] > summary { border-bottom: 1px dashed var(--border); }
-  details.case > .case-body { padding: 12px 14px 14px 34px; }
-  .case-body ol { margin: 0; padding-left: 20px; } .case-body ol li { margin: 3px 0; }
-  .runs { display: grid; gap: 6px; }
-  .runs div { display: grid; grid-template-columns: 90px auto 1fr; gap: 8px; align-items: start; }
-  .set-counts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  .matrix td.mono { white-space: nowrap; }
-  .evidence figcaption { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-  .empty { padding: 24px; text-align: center; color: var(--muted); }
-  footer { margin-top: 32px; font-size: 12px; color: var(--muted); text-align: center; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 
-  @media (max-width: 720px) {
-    details.test > summary { grid-template-columns: 1fr auto; }
-    details.test > summary .sum-id, details.test > summary .sum-req { display: none; }
-    .kv { grid-template-columns: 1fr; } .kv dt { margin-top: 6px; }
-    .bar-row { grid-template-columns: 38% 1fr 52px; }
+  @media (max-width: 960px) {
+    .shell { grid-template-columns: 1fr; }
+    .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
+    .side nav { grid-auto-flow: column; overflow-x: auto; } .side .group-label, .side .foot .faint { display: none; } .side .foot { margin: 0; }
+    main { padding: 20px 16px 48px; }
+    .kpi-row { grid-template-columns: 1fr 1fr; } .kpi-row .hero-kpi { grid-column: 1 / -1; }
+    .hero { grid-template-columns: 1fr; }
   }
+  @media (max-width: 640px) {
+    details.set > summary { grid-template-columns: 18px 1fr auto; } details.set > summary .sid, details.set > summary .stack { display: none; }
+    details.case > summary, details.test > summary { grid-template-columns: 18px 1fr auto; } details.case > summary .cid, details.test > summary .tid, details.test > summary .tdur { display: none; }
+    .kv, .meta-grid { grid-template-columns: 1fr; } .kv dt { margin-top: 8px; }
+    .bar-row { grid-template-columns: 40% 1fr 52px; } .case-body { padding-left: 16px; }
+  }
+  @media print { .side, .toolbar, #tip { display: none !important; } .shell { display: block; } details { break-inside: avoid; } }
 </style>
 </head>
 <body>
-<div class="wrap" id="app"><div class="empty">Loading report…</div></div>
+<div id="app"><div class="empty">Loading report…</div></div>
+<div id="tip" role="tooltip"></div>
 
 <script id="report-data" type="application/json">/*__REPORT_DATA__*/null</script>
 <script>
@@ -146,274 +255,339 @@
   const app = document.getElementById('app');
   if (!DATA) { app.innerHTML = '<div class="empty">No report data was embedded.</div>'; return; }
 
+  // ---------- Theme (auto / light / dark, remembered) ----------
+  const root = document.documentElement;
+  const savedTheme = (() => { try { return localStorage.getItem('report-theme') || 'auto'; } catch { return 'auto'; } })();
+  const applyTheme = t => { if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t); try { localStorage.setItem('report-theme', t); } catch {} };
+  applyTheme(savedTheme);
+
+  // ---------- Helpers ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const cls = s => String(s).toLowerCase().replace(/[^a-z]+/g, '-');
   const fmtMs = ms => ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1)} s`;
   const pct = (a, b) => b ? Math.round((a / b) * 1000) / 10 : 0;
-  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const statusColor = { 'passed': '--pass', 'failed': '--fail', 'flaky': '--flaky', 'skipped': '--skip', 'not run': '--skip', 'known defect': '--known' };
+  const kv = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  // Status → tone (fixed status palette) + icon. Never colour alone: every badge has icon + label.
+  const STATUS = {
+    'passed':             { tone: 'good',     icon: '✓', label: 'Passed' },
+    'passing':            { tone: 'good',     icon: '✓', label: 'Passing' },
+    'failed':             { tone: 'critical', icon: '✕', label: 'Failed' },
+    'failing':            { tone: 'critical', icon: '✕', label: 'Failing' },
+    'flaky':              { tone: 'warning',  icon: '↻', label: 'Flaky' },
+    'known defect':       { tone: 'serious',  icon: '!', label: 'Known defect' },
+    'skipped':            { tone: 'neutral',  icon: '–', label: 'Skipped' },
+    'not run':            { tone: 'neutral',  icon: '○', label: 'Not run' },
+    'not covered':        { tone: 'neutral',  icon: '○', label: 'Not covered' },
+    'partially executed': { tone: 'neutral',  icon: '◐', label: 'Partial' },
+  };
+  const st = s => STATUS[s] ?? { tone: 'neutral', icon: '•', label: s };
+  const toneVar = s => `var(--${st(s).tone === 'neutral' ? 'neutral' : st(s).tone})`;
+  const badge = (s, text, sm) => `<span class="badge ${st(s).tone} ${sm ? 'sm' : ''}"><span class="i" aria-hidden="true">${st(s).icon}</span>${esc(text ?? st(s).label)}</span>`;
+  const ORDER = ['failed', 'flaky', 'known defect', 'passed', 'skipped', 'not run'];
+  // Display order for stacks, legends and the donut: largest/healthiest first, problems after.
+  const SHOW = ['passed', 'flaky', 'known defect', 'failed', 'skipped', 'not run'];
 
   const tests = DATA.tests;
+  const env = DATA.environment;
   const tagCount = tag => tests.filter(t => t.tags.includes(tag)).length;
-  const kv = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
-  const count = st => tests.filter(t => t.status === st).length;
+  const count = s => tests.filter(t => t.status === s).length;
   const totals = { total: tests.length, passed: count('passed'), failed: count('failed'), flaky: count('flaky'), skipped: count('skipped'), notRun: count('not run'), known: count('known defect') };
   const executed = totals.passed + totals.failed + totals.flaky + totals.known;
   const reqs = DATA.requirements;
   const reqCovered = reqs.filter(r => r.coverage !== 'not covered').length;
   const reqPassing = reqs.filter(r => r.coverage === 'passing').length;
-  const runStatus = DATA.run.status === 'passed' ? 'passed' : DATA.run.status;
-  const env = DATA.environment;
   const browsers = env.projects.filter(p => tests.some(t => t.project === p && t.tags.includes('ui')));
-  const label = t => `${t.id ?? t.title}${browsers.includes(t.project) ? ` [${t.project}]` : ''}`;
-  // Worst status wins when one test case ran on several browsers.
-  const severity = ['failed', 'flaky', 'known defect', 'passed', 'skipped', 'not run'];
-  const worst = list => list.map(t => t.status).sort((a, b) => severity.indexOf(a) - severity.indexOf(b))[0];
+  const label = t => `${t.id ?? t.title}${browsers.includes(t.project) ? ` · ${t.project}` : ''}`;
+  const worst = list => list.map(t => t.status).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))[0];
   const groupById = {};
   tests.forEach(t => (groupById[t.id ?? t.title] ??= []).push(t));
-  const sum = f => tests.reduce((n, t) => n + (t[f]?.length ?? 0), 0);
+  const sumLen = f => tests.reduce((n, t) => n + (t[f]?.length ?? 0), 0);
   const productTests = tests.filter(t => !t.tags.includes('framework'));
   const heals = productTests.reduce((n, t) => n + t.selfHeals.length, 0);
-  const retries = sum('apiRetries');
-  const drift = sum('schemaDrift');
-
-  // ---------- Header + KPIs ----------
-  const header = `
-    <header class="top">
-      <div>
-        <h1>${esc(DATA.title)}</h1>
-        <div class="meta-line muted">
-          <span>${esc(new Date(DATA.run.startTime).toLocaleString())}</span>
-          <span>Duration ${fmtMs(DATA.run.durationMs)}</span>
-          ${env.branch ? `<span class="mono">${esc(env.branch)}@${esc(env.commit)}${env.uncommittedChanges ? ' (uncommitted changes)' : ''}</span>` : ''}
-          <span>${esc(env.projects.join(', '))}</span>
-        </div>
-      </div>
-      <span class="pill big ${cls(runStatus)}">Run ${esc(runStatus.toUpperCase())}</span>
-    </header>`;
-
-  const kpi = (label, value, sub, extra = '') => `<div class="card kpi ${extra}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
-  const kpis = `
-    <section class="kpis">
-      ${kpi('Total tests', totals.total, `${executed} executed`)}
-      ${kpi('Passed', totals.passed, `${pct(totals.passed, totals.total)}% of total`, 'pass')}
-      ${kpi('Failed', totals.failed, totals.failed ? 'needs attention' : 'no failures', 'fail')}
-      ${kpi('Flaky', totals.flaky, 'passed only on retry', 'flaky')}
-      ${kpi('Known defects', totals.known, 'reproduced, tracked with test.fail()', 'known')}
-      ${kpi('Skipped', totals.skipped + totals.notRun, totals.notRun ? `${totals.notRun} not run` : 'not executed')}
-      ${kpi('Pass rate', `${pct(totals.passed, executed)}%`, totals.known ? 'of executed; known defects count as not passed' : 'of executed tests', totals.failed ? 'fail' : 'pass')}
-      ${kpi('Requirements', `${reqPassing}/${reqs.length}`, `passing · ${reqCovered}/${reqs.length} covered`)}
-      ${kpi('Browsers', browsers.length, esc(browsers.join(' · ') || 'none'))}
-      ${kpi('Self-heals', heals, heals ? 'fallback locator used: update page objects' : 'all primary locators worked', heals ? 'flaky' : 'pass')}
-      ${kpi('API retries', retries, retries ? 'transient errors recovered/failed' : 'no transient API errors', retries ? 'flaky' : 'pass')}
-      ${kpi('Schema drift', drift, drift ? 'API contract changed vs baseline' : 'responses match baselines', drift ? 'fail' : 'pass')}
-    </section>`;
-
-  // ---------- Test plan & test sets (first in the report) ----------
-  const plan = DATA.plan;
+  const retries = productTests.reduce((n, t) => n + t.apiRetries.length, 0);
+  const drift = sumLen('schemaDrift');
   const sets = DATA.testSets ?? [];
   const caseCount = sets.reduce((n, s) => n + s.cases.length, 0);
-  const toc = `<nav class="toc">
-    <a class="chip" href="#sec-plan">1. Test plan</a><a class="chip" href="#sec-sets">2. Test sets (${sets.length})</a>
-    <a class="chip" href="#sec-dashboard">3. Execution dashboard</a><a class="chip" href="#sec-results">4. Test results</a></nav>`;
-  const planHtml = plan ? `<section class="card" id="sec-plan"><details class="plan" open>
-      <summary><h2 style="margin:0"><span class="twisty"></span>1. ${esc(plan.title)} <span class="muted" style="font-weight:400">v${esc(plan.version)}</span></h2></summary>
-      <p style="margin:12px 0 0">${esc(plan.objective)}</p>
-      <div class="plan-grid">
-        <div class="card"><h3>This run</h3><ul>
-          <li>${sets.length} test sets · ${caseCount} test cases · ${tests.length} executions</li>
-          <li>Layers: ${tagCount('api')} API, ${new Set(tests.filter(t => t.tags.includes('ui')).map(t => t.id)).size} UI (× ${browsers.length || 1} browsers), ${tagCount('framework')} framework</li>
-          <li>Browsers: ${esc(browsers.join(', ') || '—')}</li>
-          <li>Requirements covered: ${reqCovered}/${reqs.length}</li>
-          <li>Environment: <span class="mono">${esc(env.baseURL ?? '—')}</span></li>
-        </ul></div>
-        ${plan.sections.map(sec => `<div class="card"><h3>${esc(sec.title)}</h3><ul>${sec.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}
-      </div></details></section>` : '';
+  const uiCases = new Set(tests.filter(t => t.tags.includes('ui')).map(t => t.id)).size;
+  const runPassed = DATA.run.status === 'passed';
 
-  const runPills = runs => runs.map(r => `<span class="pill ${cls(r.status)}" title="${esc(r.project)}: ${esc(r.status)}">${esc(browsers.includes(r.project) ? r.project : r.status)}</span>`).join(' ');
-  const statusCounts = cases => {
-    const c = {};
-    cases.forEach(tc => tc.runs.forEach(r => c[r.status] = (c[r.status] ?? 0) + 1));
-    return Object.entries(c).sort((a, b) => severity.indexOf(a[0]) - severity.indexOf(b[0]))
-      .map(([st, n]) => `<span class="pill ${cls(st)}">${n} ${esc(st)}</span>`).join('');
+  // Stacked status bar from a {status: n} map; segments carry tooltips.
+  const stackBar = (counts, cls = '') => {
+    const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
+    return `<div class="stack ${cls}" role="img" aria-label="${esc(Object.entries(counts).map(([s, n]) => `${n} ${s}`).join(', '))}">${
+      SHOW.filter(s => counts[s]).map(s => `<span style="flex:${counts[s] / total};background:${toneVar(s)}" data-tip="${esc(st(s).label)}: ${counts[s]} of ${total} (${pct(counts[s], total)}%)"></span>`).join('')}</div>`;
   };
-  const caseHtml = tc => `<details class="case" data-case="${esc(tc.id)}">
-      <summary><span class="twisty"></span><span class="mono">${esc(tc.id ?? '—')}</span>
-        <span>${esc(tc.title)}${tc.priority ? ` <span class="muted" style="font-size:12px">· <span class="prio-${esc(tc.priority)}">${esc(tc.priority)}</span> · ${esc(tc.layer.toUpperCase())}</span>` : ''}</span>
-        <span>${runPills(tc.runs)}</span></summary>
+  const countsOf = list => { const c = {}; list.forEach(s => c[s] = (c[s] ?? 0) + 1); return c; };
+  const allCounts = countsOf(tests.map(t => t.status));
+
+  // ---------- Sidebar ----------
+  const navItems = [
+    ['overview', 'Overview', ''],
+    ['plan', 'Test plan', ''],
+    ['sets', 'Test sets', sets.length],
+    ['charts', 'Analytics', ''],
+    ['insights', 'Insights', ''],
+    ['trace', 'Traceability', `${reqCovered}/${reqs.length}`],
+    ...(browsers.length ? [['matrix', 'Cross-browser', browsers.length]] : []),
+    ['results', 'Test results', tests.length],
+    ['env', 'Environment', ''],
+  ];
+  const sidebar = `<aside class="side">
+    <div class="brand"><div class="logo">✓</div><div><b>Test Report</b><span>${esc(env.branch ?? 'local')}${env.commit ? ` · ${esc(env.commit)}` : ''}</span></div></div>
+    <div><div class="group-label">Report</div><nav>${navItems.map(([id, name, n]) =>
+      `<a href="#${id}" data-nav="${id}"><span>${name}</span>${n !== '' ? `<span class="count">${n}</span>` : ''}</a>`).join('')}</nav></div>
+    <div class="foot">
+      <div class="theme" role="group" aria-label="Theme">${['auto', 'light', 'dark'].map(t => `<button data-theme-set="${t}" aria-pressed="${t === savedTheme}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
+      <div class="faint" style="font-size:11.5px;padding:0 4px">Generated ${esc(new Date(DATA.run.startTime).toLocaleString())}</div>
+    </div></aside>`;
+
+  // ---------- Overview ----------
+  const hero = `<section id="overview">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">Test execution report</div>
+        <h1>${esc(DATA.plan?.title ?? DATA.title)}</h1>
+        <div class="chips">
+          <span class="chip-meta">🗓 ${esc(new Date(DATA.run.startTime).toLocaleString())}</span>
+          <span class="chip-meta">⏱ ${fmtMs(DATA.run.durationMs)}</span>
+          ${env.branch ? `<span class="chip-meta mono">⎇ ${esc(env.branch)} @ ${esc(env.commit)}${env.uncommittedChanges ? ' (uncommitted)' : ''}</span>` : ''}
+          <span class="chip-meta">🌐 ${esc(browsers.join(' · ') || '—')}</span>
+          <span class="chip-meta">⚙ ${esc(env.workers)} workers · parallel</span>
+        </div>
+      </div>
+      <div class="verdict"><div class="ic" style="background:${runPassed ? 'var(--good)' : 'var(--critical)'}">${runPassed ? '✓' : '✕'}</div>
+        <div><b>Run ${runPassed ? 'passed' : esc(DATA.run.status)}</b><span>${executed} executed · ${totals.failed} failed · ${totals.flaky} flaky</span></div></div>
+    </div>
+    <div class="kpi-row">
+      <div class="card kpi hero-kpi">
+        <div class="label">Pass rate</div>
+        <div class="value">${pct(totals.passed, executed)}%</div>
+        <div class="note">${totals.passed} of ${executed} executed tests passed${totals.known ? ' · known defects count as not passed' : ''}</div>
+        ${stackBar(allCounts)}
+        <div class="legend">${SHOW.filter(s => allCounts[s]).map(s => `<span><span class="dot" style="background:${toneVar(s)}"></span>${st(s).label} <b>${allCounts[s]}</b></span>`).join('')}</div>
+      </div>
+      ${[
+        ['Total tests', totals.total, `${caseCount} test cases · ${sets.length} sets`, null],
+        ['Failed', totals.failed, totals.failed ? 'needs attention' : 'no failures', 'failed'],
+        ['Flaky', totals.flaky, 'passed only on retry', 'flaky'],
+        ['Known defects', totals.known, 'tracked with test.fail()', 'known defect'],
+      ].map(([l, v, n, s]) => `<div class="card kpi"><div class="label">${s ? `<span class="dot" style="background:${toneVar(s)}"></span>` : ''}${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join('')}
+    </div>
+    <div class="kpi-row-2">
+      ${[
+        ['Requirements', `${reqPassing}/${reqs.length}`, `passing · ${reqCovered}/${reqs.length} covered`, reqPassing === reqs.length ? 'passed' : 'failed'],
+        ['Browsers', browsers.length, browsers.join(' · ') || '—', null],
+        ['Self-heals', heals, heals ? 'fallback locators used: review page objects' : 'all primary locators worked', heals ? 'flaky' : 'passed'],
+        ['API retries', retries, retries ? 'transient errors seen' : 'no transient API errors', retries ? 'flaky' : 'passed'],
+        ['Schema drift', drift, drift ? 'API contract changed' : 'responses match baselines', drift ? 'failed' : 'passed'],
+      ].map(([l, v, n, s]) => `<div class="card kpi"><div class="label">${l}</div><div class="value" style="font-size:24px">${v}</div><div class="note">${s ? badge(s, n, true) : esc(n)}</div></div>`).join('')}
+    </div></section>`;
+
+  // ---------- Test plan ----------
+  const plan = DATA.plan;
+  const planHtml = plan ? `<section class="block" id="plan">
+    <div class="block-head"><div><div class="eyebrow">Section 1</div><h2>Test plan <span class="faint" style="font-weight:400;font-size:14px">v${esc(plan.version)}</span></h2></div></div>
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:6px">Objective</div>
+      <p class="plan-objective">${esc(plan.objective)}</p>
+      <div class="stat-strip">
+        <div><b>${sets.length}</b><span>test sets</span></div>
+        <div><b>${caseCount}</b><span>test cases</span></div>
+        <div><b>${tests.length}</b><span>executions</span></div>
+        <div><b>${tagCount('api')}</b><span>API tests</span></div>
+        <div><b>${uiCases} × ${browsers.length || 1}</b><span>UI tests × browsers</span></div>
+        <div><b>${tagCount('framework')}</b><span>framework tests</span></div>
+        <div><b>${reqCovered}/${reqs.length}</b><span>requirements covered</span></div>
+      </div>
+    </div>
+    <div class="grid g-3" style="margin-top:16px">
+      ${plan.sections.map((sec, i) => `<div class="card plan-card"><h3><span class="num">${i + 1}</span>${esc(sec.title)}</h3><ul>${sec.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul></div>`).join('')}
+    </div></section>` : '';
+
+  // ---------- Test sets ----------
+  const caseHtml = tc => `<details class="case">
+      <summary><span class="chev"></span><span class="mono cid">${esc(tc.id ?? '—')}</span>
+        <span>${esc(tc.title)} <span class="faint" style="font-size:12px">· ${esc(tc.layer.toUpperCase())}${tc.priority ? ` · <span class="prio ${esc(tc.priority)}">${esc(tc.priority)}</span>` : ''}</span></span>
+        <span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${tc.runs.map(r => badge(r.status, browsers.includes(r.project) ? r.project : st(r.status).label, true)).join('')}</span></summary>
       <div class="case-body"><dl class="kv">
         ${kv('Test case ID', `<span class="mono">${esc(tc.id ?? '—')}</span>`)}
         ${kv('Scenario', esc(tc.title))}
-        ${kv('Requirement', tc.requirement ? esc(tc.requirement) : tc.relatedTo ? `Additional coverage · ${esc(tc.relatedTo)}` : '')}
+        ${kv('Requirement', tc.requirement ? `Requirement ${esc(tc.requirement)}` : tc.relatedTo ? `Additional coverage · ${esc(tc.relatedTo)}` : '')}
         ${kv('Module', esc(tc.module))}
-        ${kv('Type', `${esc(tc.layer.toUpperCase())} · ${tc.categories.map(g => `<span class="tag">${esc(g)}</span>`).join('')}`)}
-        ${kv('Priority', tc.priority ? `<span class="prio-${esc(tc.priority)}">${esc(tc.priority)}</span>` : '')}
+        ${kv('Type', `${esc(tc.layer.toUpperCase())} ${tc.categories.map(g => `<span class="tag">${esc(g)}</span>`).join('')}`)}
+        ${kv('Priority', tc.priority ? `<span class="prio ${esc(tc.priority)}">${esc(tc.priority)}</span>` : '')}
         ${kv('Preconditions', esc(tc.preconditions))}
         ${kv('Test data', `<span class="mono" style="white-space:pre-wrap">${esc(tc.testData)}</span>`)}
-        ${kv(tc.stepsKind === 'steps' ? 'Test steps' : 'Actions &amp; checks (recorded)', tc.steps.length ? `<ol>${tc.steps.map(st => `<li>${esc(st)}</li>`).join('')}</ol>` : '<span class="muted">—</span>')}
+        ${kv(tc.stepsKind === 'steps' ? 'Test steps' : 'Actions &amp; checks<br><span class="faint" style="font-size:11.5px">(recorded)</span>', tc.steps.length ? `<ol>${tc.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : '—')}
         ${kv('Expected result', esc(tc.expected))}
-        ${kv('Known defect', tc.knownIssue ? `<span style="color:var(--known)">${esc(tc.knownIssue)}</span>` : '')}
+        ${kv('Known defect', tc.knownIssue ? `<span class="flag">${esc(tc.knownIssue)}</span>` : '')}
         ${kv('Actual result', `<div class="runs">${tc.runs.map(r => `<div><span class="mono">${esc(r.project)}</span>
-            <a href="#t-${esc(r.key)}" data-open="${esc(r.key)}" title="Open execution details"><span class="pill ${cls(r.status)}">${esc(r.status)}</span></a>
-            <span>${esc(r.actual)} <span class="muted mono">(${fmtMs(r.durationMs)})</span></span></div>`).join('')}</div>`)}
+            <a href="#t-${esc(r.key)}" data-open="${esc(r.key)}" title="Open execution details">${badge(r.status, null, true)}</a>
+            <span>${esc(r.actual)} <span class="faint mono">${fmtMs(r.durationMs)}</span></span></div>`).join('')}</div>`)}
       </dl></div></details>`;
-  const setsHtml = `<section class="card" id="sec-sets">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <h2 style="margin:0">2. Test sets</h2>
-        <div class="filters" style="margin:0">
-          <button class="chip" data-expand="sets">Expand sets</button>
-          <button class="chip" data-expand="all">Expand all test cases</button>
-          <button class="chip" data-expand="none">Collapse all</button>
-        </div></div>
-      <p class="muted" style="margin:8px 0 12px;font-size:13px">Click a test set to see its test cases; click a test case for its scenario, test data, steps, expected and actual results. Status pills link to the execution details.</p>
-      ${sets.map(set => `<details class="set" id="set-${esc(set.id)}">
-        <summary><span class="twisty"></span><span class="mono">${esc(set.id)}</span>
-          <span><b>${esc(set.name)}</b> <span class="muted">· ${set.cases.length} test case${set.cases.length === 1 ? '' : 's'}</span></span>
-          <span class="set-counts">${statusCounts(set.cases)}</span></summary>
+  const setsHtml = `<section class="block" id="sets">
+    <div class="block-head"><div><div class="eyebrow">Section 2</div><h2>Test sets</h2>
+      <p>Open a set to see its test cases; open a case for scenario, test data, steps, expected and actual results.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" data-expand="sets">Expand sets</button>
+        <button class="btn" data-expand="all">Expand all cases</button>
+        <button class="btn" data-expand="none">Collapse all</button></div></div>
+    ${sets.map(set => {
+      const c = countsOf(set.cases.flatMap(tc => tc.runs.map(r => r.status)));
+      const runsN = Object.values(c).reduce((a, b) => a + b, 0);
+      return `<details class="set" id="set-${esc(set.id)}">
+        <summary><span class="chev"></span><span class="mono sid faint">${esc(set.id)}</span>
+          <span class="set-title"><b>${esc(set.name)}</b><span>${plural(set.cases.length, 'test case')} · ${plural(runsN, 'execution')}</span></span>
+          ${stackBar(c, 'thin')}
+          <span>${badge(worst(set.cases.flatMap(tc => tc.runs)), null, true)}</span></summary>
         <div class="set-body">
-          <dl class="set-meta">
+          <dl class="meta-grid">
             <dt>Objective</dt><dd>${esc(set.objective)}</dd>
             ${set.technique ? `<dt>Design</dt><dd>${esc(set.technique)}</dd>` : ''}
             ${set.file ? `<dt>Spec file</dt><dd class="mono">${esc(set.file)}</dd>` : ''}
           </dl>
           ${set.cases.map(caseHtml).join('')}
-        </div></details>`).join('')}
-    </section>`;
+        </div></details>`;
+    }).join('')}</section>`;
 
-  // ---------- Charts ----------
+  // ---------- Analytics ----------
   function donut() {
-    const parts = ['passed', 'failed', 'flaky', 'known defect', 'skipped', 'not run'].map(s => ({ s, n: count(s) })).filter(p => p.n);
-    const r = 52, c = 2 * Math.PI * r; let offset = 0;
+    const parts = SHOW.map(s => ({ s, n: allCounts[s] ?? 0 })).filter(p => p.n);
+    const r = 62, c = 2 * Math.PI * r, gap = parts.length > 1 ? 2 : 0; let off = 0;
     const arcs = parts.map(p => {
-      const len = (p.n / totals.total) * c;
-      const el = `<circle r="${r}" cx="70" cy="70" fill="none" stroke="${css(statusColor[p.s])}" stroke-width="18"
-        stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 70 70)"><title>${p.s}: ${p.n}</title></circle>`;
-      offset += len; return el;
+      const len = Math.max((p.n / totals.total) * c - gap, 1);
+      const el = `<circle r="${r}" cx="80" cy="80" fill="none" stroke="${toneVar(p.s)}" stroke-width="16" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)" data-tip="${esc(st(p.s).label)}: ${p.n} (${pct(p.n, totals.total)}%)" style="cursor:default"></circle>`;
+      off += len + gap; return el;
     }).join('');
-    return `<div class="donut-wrap">
-      <svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Test status distribution">
-        <circle r="${r}" cx="70" cy="70" fill="none" stroke="${css('--surface-2')}" stroke-width="18"/>${arcs}
-        <text x="70" y="66" text-anchor="middle" font-size="22" font-weight="700" fill="${css('--text')}">${pct(totals.passed, executed)}%</text>
-        <text x="70" y="86" text-anchor="middle" font-size="11" fill="${css('--muted')}">pass rate</text>
+    return `<div class="donut">
+      <svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Execution status: ${esc(parts.map(p => `${p.n} ${p.s}`).join(', '))}">
+        <circle r="${r}" cx="80" cy="80" fill="none" stroke="var(--surface-3)" stroke-width="16"/>${arcs}
+        <text x="80" y="78" text-anchor="middle" font-size="26" font-weight="700" fill="var(--ink)">${totals.total}</text>
+        <text x="80" y="98" text-anchor="middle" font-size="12" fill="var(--ink-2)">executions</text>
       </svg>
-      <div class="legend">${['passed', 'failed', 'flaky', 'known defect', 'skipped', 'not run'].map(s =>
-        `<div><span class="sw" style="background:${css(statusColor[s])}"></span>${s[0].toUpperCase() + s.slice(1)} <b>${count(s)}</b></div>`).join('')}</div>
-    </div>`;
+      <div class="legend">${parts.map(p => `<span>${badge(p.s, `${st(p.s).label}`, true)} <b>${p.n}</b> <span class="faint">${pct(p.n, totals.total)}%</span></span>`).join('')}</div></div>`;
   }
-
-  function bars(rows, { max, fmt = n => n, color } = {}) {
-    const m = max ?? Math.max(1, ...rows.map(r => r.value));
-    return rows.map(r => `<div class="bar-row ${r.value === 0 ? 'zero' : ''}" title="${esc(r.title ?? r.label)}">
-      <span class="name">${esc(r.label)}</span>
-      <span class="bar"><span style="width:${(r.value / m) * 100}%;background:${r.color ?? color ?? css('--accent')}"></span></span>
-      <span class="num">${r.value === 0 && r.zeroText ? r.zeroText : fmt(r.value)}</span></div>`).join('');
-  }
-
-  const layerRows = [{ label: 'API', value: tagCount('api') }, { label: 'UI / E2E (all browsers)', value: tagCount('ui') }, { label: 'Framework self-tests', value: tagCount('framework') }];
+  const bars = (rows, fmt = n => n) => {
+    const m = Math.max(1, ...rows.map(r => r.value));
+    return `<div class="bars">${rows.map(r => `<div class="bar-row ${r.value === 0 && r.gapText ? 'gap' : ''}" data-tip="${esc(r.tip ?? `${r.label}: ${fmt(r.value)}`)}">
+      <span class="name">${r.pre ?? ''}${esc(r.label)}</span>
+      <span class="track">${r.value ? `<span class="fill" style="width:${Math.max((r.value / m) * 100, 1.5)}%"></span>` : ''}</span>
+      <span class="num">${r.value === 0 && r.gapText ? r.gapText : fmt(r.value)}</span></div>`).join('')}</div>`;
+  };
+  const layerRows = [
+    { label: 'API', value: tagCount('api') },
+    { label: `UI (${uiCases} cases × ${browsers.length || 1} browsers)`, value: tagCount('ui') },
+    { label: 'Framework self-tests', value: tagCount('framework') },
+  ];
   const prioRows = ['Critical', 'High', 'Medium', 'Low'].map(p => ({ label: p, value: tests.filter(t => t.priority === p).length }));
-  const categoryRows = DATA.categoryTaxonomy.map(c => ({ label: c, value: tagCount(c), zeroText: 'gap' }));
-  const durationRows = [...tests].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10)
-    .map(t => ({ label: label(t), title: t.title, value: t.durationMs, color: css(statusColor[t.status]) }));
+  const categoryRows = DATA.categoryTaxonomy.map(c => ({ label: c, value: tagCount(c), gapText: 'gap', tip: `${c}: ${tagCount(c)} test${tagCount(c) === 1 ? '' : 's'}${tagCount(c) ? '' : ' (coverage gap)'}` }));
+  const slowRows = [...tests].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10)
+    .map(t => ({ label: label(t), value: t.durationMs, tip: `${label(t)}\n${t.title}\n${fmtMs(t.durationMs)} · ${st(t.status).label}` }));
+  const setRows = sets.map(set => {
+    const c = countsOf(set.cases.flatMap(tc => tc.runs.map(r => r.status)));
+    const n = Object.values(c).reduce((a, b) => a + b, 0);
+    return `<div class="set-row"><span class="mono faint">${esc(set.id)}</span><span class="name" title="${esc(set.name)}">${esc(set.name)}</span>${stackBar(c, 'thin')}<span class="num">${n}</span></div>`;
+  }).join('');
+  const charts = `<section class="block" id="charts">
+    <div class="block-head"><div><div class="eyebrow">Section 3</div><h2>Execution analytics</h2><p>Hover any bar or segment for exact values.</p></div></div>
+    <div class="grid g-2">
+      <div class="card"><h3>Execution status</h3><div class="sub">All ${totals.total} executions in this run</div>${donut()}</div>
+      <div class="card"><h3>Results by test set</h3><div class="sub">Executions per set, split by status</div>${setRows}</div>
+      <div class="card"><h3>Coverage by test category</h3><div class="sub">Number of tests per category (a test can have several); empty categories are gaps</div>${bars(categoryRows)}</div>
+      <div class="card"><h3>Slowest 10 executions</h3><div class="sub">Duration of the final attempt</div>${bars(slowRows, fmtMs)}</div>
+      <div class="card"><h3>Test layers</h3><div class="sub">Executions per layer</div>${bars(layerRows)}</div>
+      <div class="card"><h3>Priority mix</h3><div class="sub">Executions per priority</div>${bars(prioRows)}</div>
+    </div></section>`;
 
-  const charts = `
-    <section class="grid-2">
-      <div class="card"><h2>Execution status</h2>${donut()}</div>
-      <div class="card"><h2>Test layer &amp; priority</h2>${bars(layerRows)}<div style="height:10px"></div>${bars(prioRows)}</div>
-      <div class="card"><h2>Coverage by test category</h2>${bars(categoryRows)}
-        <div class="sub muted" style="margin-top:8px;font-size:12px">Categories with no tests are flagged as gaps. A test can belong to several categories.</div></div>
-      <div class="card"><h2>Slowest 10 tests</h2>${bars(durationRows, { fmt: fmtMs })}
-        <div class="sub muted" style="margin-top:8px;font-size:12px">Bar colour shows the test's status.</div></div>
-    </section>`;
-
-  // ---------- Insights (derived from the data) ----------
+  // ---------- Insights ----------
   const insights = [];
-  tests.filter(t => t.status === 'failed').forEach(t => insights.push(['high', `${label(t)} failed${t.requirement ? ` (requirement ${t.requirement})` : ''}: ${t.actual}`]));
-  tests.filter(t => t.status === 'known defect').forEach(t => insights.push(['defect', `${label(t)}: ${t.knownIssue}`]));
-  tests.filter(t => t.status === 'flaky').forEach(t => insights.push(['medium', `${label(t)} is flaky: ${t.actual}`]));
-  tests.filter(t => t.environmentIssues?.length).forEach(t => insights.push(['environment', `${label(t)} (${t.status}): likely environment issue, not a product defect. ${t.environmentIssues.join(' | ')}`]));
-  productTests.filter(t => t.selfHeals.length).forEach(t => insights.push(['medium', `${label(t)} self-healed: ${t.selfHeals.join(' | ')}`]));
-  tests.filter(t => t.aiSuggestions.length).forEach(t => insights.push(['medium', `${label(t)} AI locator suggestion (not applied): ${t.aiSuggestions.join(' | ')}`]));
-  productTests.filter(t => t.apiRetries.length).forEach(t => insights.push(['environment', `${label(t)} needed API retries: ${t.apiRetries.join(' | ')}`]));
-  tests.filter(t => t.schemaDrift.length).forEach(t => insights.push(['high', `${label(t)} API schema drift: ${t.schemaDrift.join(' | ')}`]));
-  tests.filter(t => t.schemaBaselineMissing.length).forEach(t => insights.push(['info', `${label(t)}: ${t.schemaBaselineMissing.join(' | ')}`]));
-  reqs.filter(r => r.coverage === 'not covered').forEach(r => insights.push(['high', `Requirement ${r.id} has no automated test.`]));
+  tests.filter(t => t.status === 'failed').forEach(t => insights.push(['failed', 'Failure', `${label(t)}${t.requirement ? ` (requirement ${t.requirement})` : ''}: ${t.actual}`]));
+  tests.filter(t => t.status === 'known defect').forEach(t => insights.push(['known defect', 'Known defect', `${label(t)}: ${t.knownIssue}`]));
+  tests.filter(t => t.status === 'flaky').forEach(t => insights.push(['flaky', 'Flaky', `${label(t)}: ${t.actual}`]));
+  tests.filter(t => t.environmentIssues?.length).forEach(t => insights.push(['skipped', 'Environment', `${label(t)} (${t.status}): likely environment issue, not a product defect. ${t.environmentIssues.join(' | ')}`]));
+  productTests.filter(t => t.selfHeals.length).forEach(t => insights.push(['flaky', 'Self-heal', `${label(t)}: ${t.selfHeals.join(' | ')}`]));
+  tests.filter(t => t.aiSuggestions.length).forEach(t => insights.push(['flaky', 'AI suggestion', `${label(t)} (not applied): ${t.aiSuggestions.join(' | ')}`]));
+  productTests.filter(t => t.apiRetries.length).forEach(t => insights.push(['skipped', 'API retry', `${label(t)}: ${t.apiRetries.join(' | ')}`]));
+  tests.filter(t => t.schemaDrift.length).forEach(t => insights.push(['failed', 'Schema drift', `${label(t)}: ${t.schemaDrift.join(' | ')}`]));
+  tests.filter(t => t.schemaBaselineMissing.length).forEach(t => insights.push(['not run', 'Baseline', `${label(t)}: ${t.schemaBaselineMissing.join(' | ')}`]));
+  reqs.filter(r => r.coverage === 'not covered').forEach(r => insights.push(['failed', 'Coverage', `Requirement ${r.id} has no automated test.`]));
   const untraced = tests.filter(t => !t.id || (t.scope !== 'additional' && !t.requirement));
-  if (untraced.length) insights.push(['medium', `${untraced.length} test(s) have no test ID / requirement link: ${untraced.map(t => t.title).join('; ')}`]);
+  if (untraced.length) insights.push(['flaky', 'Traceability', `${untraced.length} test(s) have no test ID / requirement link: ${untraced.map(t => t.title).join('; ')}`]);
   const gaps = categoryRows.filter(r => r.value === 0).map(r => r.label);
-  if (gaps.length) insights.push(['info', `No tests in categories: ${gaps.join(', ')}. Current coverage is ${tagCount('positive') === tests.length ? 'entirely positive (happy-path)' : 'mixed'}.`]);
-  const slowest = durationRows[0];
-  if (slowest) insights.push(['info', `Slowest test: ${slowest.label}: ${slowest.title} (${fmtMs(slowest.value)}).`]);
-  if (!insights.some(i => ['high', 'medium', 'defect', 'environment'].includes(i[0]))) insights.unshift(['ok', `All ${executed} executed tests passed${browsers.length > 1 ? ` on ${browsers.join(', ')}` : ''}, no self-heals or API retries were needed, and every requirement is covered by a passing test.`]);
-  const insightsHtml = `<section class="card insights"><h2>Quality insights</h2><ul>${insights.map(([sev, txt]) =>
-    `<li><span class="sev ${sev}">${sev === 'ok' ? 'OK' : sev === 'defect' ? 'known defect' : sev}</span>${esc(txt)}</li>`).join('')}</ul></section>`;
+  if (gaps.length) insights.push(['not run', 'Coverage gap', `No tests in categories: ${gaps.join(', ')}.`]);
+  if (slowRows[0]) insights.push(['not run', 'Performance', `Slowest execution: ${slowRows[0].label} (${fmtMs(slowRows[0].value)}).`]);
+  if (!insights.some(i => ['failed', 'flaky', 'known defect', 'skipped'].includes(i[0]))) insights.unshift(['passed', 'All clear', `All ${executed} executed tests passed${browsers.length > 1 ? ` on ${browsers.join(', ')}` : ''}, with no self-heals or API retries, and every requirement is covered by a passing test.`]);
+  const insightsHtml = `<section class="block" id="insights">
+    <div class="block-head"><div><div class="eyebrow">Section 4</div><h2>Quality insights</h2><p>Derived from this run's results and runtime annotations.</p></div></div>
+    <div class="card"><div class="insights">${insights.map(([s, title, txt]) => `<div class="insight">${badge(s, title, true)}<span>${esc(txt)}</span></div>`).join('')}</div></div></section>`;
 
   // ---------- Traceability ----------
-  const pills = id => (groupById[id] ?? []).map(t => `<span class="pill ${cls(t.status)}" title="${esc(t.project)}">${esc(browsers.includes(t.project) ? t.project : t.status)}</span>`).join(' ');
-  const firstKey = id => groupById[id]?.[0]?.key ?? id;
-  const trace = `<section class="card"><h2>Requirement traceability</h2><div class="table-wrap"><table>
-    <thead><tr><th>Req</th><th>Requirement</th><th>Tests</th><th>Coverage</th></tr></thead><tbody>
-    ${reqs.map(r => `<tr><td class="mono">${esc(r.id)}</td><td class="req-text">${esc(r.text)}</td>
-      <td>${r.testIds.length ? r.testIds.map(id => `<div><a href="#t-${esc(firstKey(id))}" data-open="${esc(firstKey(id))}" class="mono">${esc(id)}</a> ${pills(id)}</div>`).join('') : '<span class="muted">—</span>'}</td>
-      <td><span class="pill ${cls(r.coverage)}">${esc(r.coverage)}</span></td></tr>`).join('')}
-    </tbody></table></div>
-    ${(() => {
-      const extra = Object.values(groupById).map(g => g[0]).filter(t => t.scope === 'additional');
-      if (!extra.length) return '';
-      return `<h2 style="margin-top:20px">Additional coverage (beyond REQUIREMENTS.md)</h2>
-      <div class="table-wrap"><table><thead><tr><th>Test</th><th>Scenario</th><th>Related to</th><th>Categories</th><th>Status</th></tr></thead><tbody>
-      ${extra.map(t => `<tr><td><a href="#t-${esc(t.key)}" data-open="${esc(t.key)}" class="mono">${esc(t.id)}</a></td><td>${esc(t.title)}</td>
-        <td class="muted">${esc(t.relatedTo ?? '')}</td>
+  const runBadges = id => (groupById[id] ?? []).map(t => `<a href="#t-${esc(t.key)}" data-open="${esc(t.key)}">${badge(t.status, browsers.includes(t.project) ? t.project : null, true)}</a>`).join('');
+  const extra = Object.values(groupById).map(g => g[0]).filter(t => t.scope === 'additional');
+  const trace = `<section class="block" id="trace">
+    <div class="block-head"><div><div class="eyebrow">Section 5</div><h2>Requirement traceability</h2><p>Coverage is the worst result across every browser.</p></div></div>
+    <div class="card" style="padding:0;overflow:hidden"><div class="table-wrap"><table>
+      <thead><tr><th>Req</th><th>Requirement</th><th>Tests</th><th>Coverage</th></tr></thead><tbody>
+      ${reqs.map(r => `<tr><td class="mono">${esc(r.id)}</td><td class="req-text">${esc(r.text)}</td>
+        <td class="tests-cell">${r.testIds.length ? r.testIds.map(id => `<div><span class="mono">${esc(id)}</span>${runBadges(id)}</div>`).join('') : '<span class="faint">—</span>'}</td>
+        <td>${badge(r.coverage, null)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    ${extra.length ? `<div class="card" style="padding:0;overflow:hidden;margin-top:16px"><div style="padding:16px 20px 4px"><h3>Additional coverage</h3><div class="sub">Beyond REQUIREMENTS.md: negative, boundary, edge, data-driven and framework tests</div></div>
+      <div class="table-wrap"><table><thead><tr><th>Test</th><th>Scenario</th><th>Related to</th><th>Categories</th><th>Results</th></tr></thead><tbody>
+      ${extra.map(t => `<tr><td class="mono">${esc(t.id)}</td><td>${esc(t.title)}</td><td class="muted">${esc(t.relatedTo ?? '')}</td>
         <td>${t.tags.filter(g => DATA.categoryTaxonomy.includes(g)).map(g => `<span class="tag">${esc(g)}</span>`).join('')}</td>
-        <td>${pills(t.id ?? t.title)}</td></tr>`).join('')}
-      </tbody></table></div>`;
-    })()}
+        <td class="tests-cell"><div>${runBadges(t.id ?? t.title)}</div></td></tr>`).join('')}
+      </tbody></table></div></div>` : ''}
     </section>`;
 
-  // ---------- Cross-browser matrix (UI tests) ----------
+  // ---------- Cross-browser matrix ----------
   const uiIds = Object.keys(groupById).filter(id => groupById[id][0].tags.includes('ui'));
-  const matrix = browsers.length ? `<section class="card"><h2>Cross-browser matrix</h2><div class="table-wrap"><table class="matrix">
-    <thead><tr><th>Test</th><th>Scenario</th>${browsers.map(b => `<th>${esc(b)}</th>`).join('')}<th>Overall</th></tr></thead><tbody>
-    ${uiIds.map(id => {
-      const runs = groupById[id];
-      return `<tr><td class="mono">${esc(id)}</td><td>${esc(runs[0].title)}</td>${browsers.map(b => {
-        const t = runs.find(r => r.project === b);
-        return `<td class="cell">${t ? `<a href="#t-${esc(t.key)}" data-open="${esc(t.key)}"><span class="pill ${cls(t.status)}">${esc(t.status)}</span></a><div class="muted mono" style="font-size:11px">${fmtMs(t.durationMs)}</div>` : '<span class="muted">not run</span>'}</td>`;
-      }).join('')}<td class="cell"><span class="pill ${cls(worst(runs))}">${esc(worst(runs))}</span></td></tr>`;
-    }).join('')}
-    </tbody></table></div>
-    <div class="sub muted" style="margin-top:8px;font-size:12px">API and framework tests are browser-independent and run once (projects: api, framework).</div></section>` : '';
+  const matrix = browsers.length ? `<section class="block" id="matrix">
+    <div class="block-head"><div><div class="eyebrow">Section 6</div><h2>Cross-browser matrix</h2><p>API and framework tests are browser-independent and run once.</p></div></div>
+    <div class="card" style="padding:0;overflow:hidden"><div class="table-wrap"><table>
+      <thead><tr><th>Test</th><th>Scenario</th>${browsers.map(b => `<th class="c">${esc(b)}</th>`).join('')}<th class="c">Overall</th></tr></thead><tbody>
+      ${uiIds.map(id => {
+        const runs = groupById[id];
+        return `<tr><td class="mono">${esc(id)}</td><td>${esc(runs[0].title)}</td>${browsers.map(b => {
+          const t = runs.find(r => r.project === b);
+          return `<td class="c">${t ? `<a href="#t-${esc(t.key)}" data-open="${esc(t.key)}">${badge(t.status, null, true)}</a><div class="faint mono" style="font-size:11px;margin-top:3px">${fmtMs(t.durationMs)}</div>` : '<span class="faint">not run</span>'}</td>`;
+        }).join('')}<td class="c">${badge(worst(runs), null, true)}</td></tr>`;
+      }).join('')}
+      </tbody></table></div></div></section>` : '';
 
   // ---------- Test results ----------
   const statuses = ['all', 'passed', 'failed', 'flaky', 'known defect', 'skipped'];
   const modules = [...new Set(tests.map(t => t.module).filter(Boolean))];
-  const resultsShell = `<section id="sec-results"><div class="card"><h2>4. Test results</h2>
-    <div class="filters">
-      ${statuses.map(s => `<button class="chip" data-status="${s}" aria-pressed="${s === 'all'}">${s[0].toUpperCase() + s.slice(1)}${s === 'all' ? '' : ` (${count(s)})`}</button>`).join('')}
+  const resultsShell = `<section class="block" id="results">
+    <div class="block-head"><div><div class="eyebrow">Section 7</div><h2>Test results</h2><p>Every execution with its evidence: screenshot, video, trace or API exchange.</p></div></div>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Status">${statuses.map(s => `<button data-status="${s}" aria-pressed="${s === 'all'}">${s === 'all' ? `All ${tests.length}` : `${st(s).label} ${count(s)}`}</button>`).join('')}</div>
       <select id="f-layer" aria-label="Layer"><option value="">All layers</option><option value="api">API</option><option value="ui">UI</option><option value="framework">Framework</option></select>
-      <select id="f-project" aria-label="Browser / project"><option value="">All browsers / projects</option>${env.projects.map(p => `<option>${esc(p)}</option>`).join('')}</select>
+      <select id="f-project" aria-label="Browser / project"><option value="">All projects</option>${env.projects.map(p => `<option>${esc(p)}</option>`).join('')}</select>
       <select id="f-module" aria-label="Module"><option value="">All modules</option>${modules.map(m => `<option>${esc(m)}</option>`).join('')}</select>
       <input type="search" id="f-q" placeholder="Search ID, title, requirement, tag…" aria-label="Search">
     </div>
-    <div id="results"></div></div></section>`;
+    <div id="results-list"></div></section>`;
 
   function testCard(t) {
-    const steps = t.steps.length ? `<div class="steps"><h2>Steps</h2><ol>${t.steps.map(s =>
-      `<li class="${s.failed ? 'failed' : ''}"><span>${s.failed ? '✗ ' : ''}${esc(s.title)}${s.assertions && s.category === 'test.step' ? ` <span class="muted">(${s.assertions} assertion${s.assertions > 1 ? 's' : ''})</span>` : ''}</span><span class="muted mono">${fmtMs(s.durationMs)}</span></li>`).join('')}</ol></div>` : '';
-    const error = t.error ? `<div><h2>Failure reason</h2>${t.error.location ? `<div class="mono muted" style="margin-bottom:6px">${esc(t.error.location)}</div>` : ''}<pre class="error">${esc(t.error.message)}${t.error.snippet ? '\n\n' + esc(t.error.snippet) : ''}</pre></div>` : '';
-    const evidence = t.evidence.length ? `<div class="evidence"><h2>Evidence</h2>${t.evidence.map(e => {
-      const cap = `<figcaption>${esc(e.name)}${t.attempts > 1 ? ` · attempt ${e.attempt}` : ''}</figcaption>`;
-      if (e.kind === 'image') return `<figure>${cap}<a href="${esc(e.content)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(e.content)}" alt="${esc(e.name)}"></a></figure>`;
-      if (e.kind === 'video') return `<figure><figcaption>Recording${t.attempts > 1 ? ` · attempt ${e.attempt}` : ''}</figcaption><video controls preload="metadata" src="${esc(e.content)}"></video></figure>`;
-      if (e.kind === 'text') return `<figure>${cap}<pre>${esc(e.content)}</pre></figure>`;
-      return `<figure>${cap}<a href="${esc(e.content)}">${esc(e.content)}</a>${e.name === 'trace' ? ' <span class="muted">(open with <span class="mono">npx playwright show-trace</span>)</span>' : ''}</figure>`;
-    }).join('')}</div>` : '<div class="muted">No evidence attached.</div>';
+    const steps = t.steps.length ? `<div class="steps"><h4>Steps</h4><ol>${t.steps.map(s =>
+      `<li class="${s.failed ? 'failed' : ''}"><span>${esc(s.title)}${s.assertions && s.category === 'test.step' ? ` <span class="faint">· ${plural(s.assertions, 'assertion')}</span>` : ''}</span><span class="faint mono">${fmtMs(s.durationMs)}</span></li>`).join('')}</ol></div>` : '';
+    const error = t.error ? `<div><h4>Failure reason</h4>${t.error.location ? `<div class="mono faint" style="margin-bottom:6px">${esc(t.error.location)}</div>` : ''}<pre class="error">${esc(t.error.message)}${t.error.snippet ? '\n\n' + esc(t.error.snippet) : ''}</pre></div>` : '';
+    const att = n => t.attempts > 1 ? `<span>attempt ${n}</span>` : '';
+    const evidence = t.evidence.length ? `<div><h4>Evidence</h4><div class="evidence">${t.evidence.map(e => {
+      if (e.kind === 'image') return `<figure><figcaption><span>📷 Screenshot · ${esc(e.name)}</span>${att(e.attempt)}</figcaption><a href="${esc(e.content)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(e.content)}" alt="${esc(e.name)}"></a></figure>`;
+      if (e.kind === 'video') return `<figure><figcaption><span>🎬 Recording</span>${att(e.attempt)}</figcaption><video controls preload="metadata" src="${esc(e.content)}"></video></figure>`;
+      if (e.kind === 'text') return `<figure class="wide"><figcaption><span>📄 ${esc(e.name)}</span>${att(e.attempt)}</figcaption><pre>${esc(e.content)}</pre></figure>`;
+      return `<figure class="wide"><figcaption><span>🔗 ${esc(e.name)}</span>${att(e.attempt)}</figcaption><a href="${esc(e.content)}">${esc(e.content)}</a>${e.name === 'trace' ? ' <span class="faint">· open with <span class="mono">npx playwright show-trace</span></span>' : ''}</figure>`;
+    }).join('')}</div></div>` : '<div class="faint">No evidence attached.</div>';
 
     return `<details class="test" id="t-${esc(t.key)}" data-status="${esc(t.status)}">
-      <summary>
-        <span class="pill ${cls(t.status)}">${esc(t.status)}</span>
-        <span class="mono sum-id">${esc(t.id ?? '—')}${browsers.includes(t.project) ? `<br><span class="muted" style="font-size:11px">${esc(t.project)}</span>` : ''}</span>
-        <span><b>${esc(t.title)}</b><br><span class="muted" style="font-size:12px">${t.requirement ? `Req ${esc(t.requirement)} · ` : t.scope === 'additional' ? 'Additional · ' : ''}${esc(t.module ?? '')}${t.priority ? ` · <span class="prio-${esc(t.priority)}">${esc(t.priority)}</span>` : ''}</span></span>
-        <span class="muted mono">${fmtMs(t.durationMs)}</span>
+      <summary><span class="chev"></span>
+        <span>${badge(t.status, null, true)}</span>
+        <span class="mono tid">${esc(t.id ?? '—')}<br><span class="faint" style="font-size:11px">${esc(t.project)}</span></span>
+        <span><b style="font-weight:600">${esc(t.title)}</b><br><span class="faint" style="font-size:12px">${t.requirement ? `Req ${esc(t.requirement)} · ` : t.scope === 'additional' ? 'Additional · ' : ''}${esc(t.module ?? '')}${t.priority ? ` · <span class="prio ${esc(t.priority)}">${esc(t.priority)}</span>` : ''}</span></span>
+        <span class="faint mono tdur">${fmtMs(t.durationMs)}${t.attempts > 1 ? ` · ${t.attempts}×` : ''}</span>
       </summary>
       <div class="body">
         <dl class="kv">
@@ -422,49 +596,50 @@
           ${kv('Scope', t.scope === 'additional' ? 'Additional coverage (not in REQUIREMENTS.md)' : esc(t.scope))}
           ${kv('Related to', esc(t.relatedTo))}
           ${kv('Browser / project', esc(t.project))}
-          ${kv('Self-heal', t.selfHeals.length ? `<span style="color:var(--flaky)">${esc(t.selfHeals.join('\n'))}</span>` : '')}
+          ${kv('Self-heal', t.selfHeals.length ? `<span class="flag">${esc(t.selfHeals.join('\n'))}</span>` : '')}
           ${kv('AI locator suggestion', esc(t.aiSuggestions.join('\n')))}
           ${kv('API retries', esc(t.apiRetries.join('\n')))}
-          ${kv('Schema drift', t.schemaDrift.length ? `<span style="color:var(--fail)">${esc(t.schemaDrift.join('\n'))}</span>` : '')}
+          ${kv('Schema drift', t.schemaDrift.length ? `<span class="flag crit">${esc(t.schemaDrift.join('\n'))}</span>` : '')}
           ${kv('Schema baseline', esc(t.schemaBaselineMissing.join('\n')))}
           ${kv('Environment issue', t.environmentIssues?.length ? esc(t.environmentIssues.join('\n')) : '')}
-          ${kv('Known defect', t.knownIssue ? `<span style="color:var(--known)">${esc(t.knownIssue)}</span>` : '')}
+          ${kv('Known defect', t.knownIssue ? `<span class="flag">${esc(t.knownIssue)}</span>` : '')}
           ${kv('Module', esc(t.module))}
           ${kv('Tags', t.tags.map(g => `<span class="tag">${esc(g)}</span>`).join(''))}
-          ${kv('Priority', t.priority ? `<span class="prio-${esc(t.priority)}">${esc(t.priority)}</span>` : '')}
+          ${kv('Priority', t.priority ? `<span class="prio ${esc(t.priority)}">${esc(t.priority)}</span>` : '')}
           ${kv('Preconditions', esc(t.preconditions))}
           ${kv('Test data', esc(t.testData))}
           ${kv('Expected result', esc(t.expected))}
-          ${kv('Actual result', `<span class="pill ${cls(t.status)}" style="margin-right:6px">${esc(t.status)}</span>${esc(t.actual)}`)}
+          ${kv('Actual result', `${badge(t.status, null, true)} ${esc(t.actual)}`)}
           ${kv('Duration', `${fmtMs(t.durationMs)}${t.attempts > 1 ? ` · ${t.attempts} attempts` : ''}`)}
-          ${kv('Location', `<span class="mono">${esc(t.file)}:${t.line}</span> · ${esc(t.project)}`)}
+          ${kv('Location', `<span class="mono">${esc(t.file)}:${t.line}</span>`)}
         </dl>
         ${error}${steps}${evidence}
-      </div>
-    </details>`;
+      </div></details>`;
   }
 
   // ---------- Environment ----------
-  const envHtml = `<section class="card"><h2>Execution environment</h2><dl class="kv">
-    ${kv('Base URL', `<span class="mono">${esc(env.baseURL ?? '—')}</span>`)}
-    ${kv('Browsers / projects', esc(env.projects.join(', ')))}
-    ${kv('Playwright', esc(env.playwright))}
-    ${kv('Node.js', esc(env.node))}
-    ${kv('OS', esc(env.os))}
-    ${kv('Workers', `${esc(env.workers)} (parallel; fullyParallel)`)}
-    ${kv('Retries', esc(env.retries))}
-    ${kv('CI', env.ci ? 'yes' : 'no (local run)')}
-    ${kv('Git', env.branch ? `<span class="mono">${esc(env.branch)} @ ${esc(env.commit)}</span>${env.uncommittedChanges ? ' · uncommitted changes present' : ''}` : '')}
-  </dl></section>`;
+  const envHtml = `<section class="block" id="env">
+    <div class="block-head"><div><div class="eyebrow">Section 8</div><h2>Execution environment</h2></div></div>
+    <div class="card"><dl class="kv">
+      ${kv('Base URL', `<span class="mono">${esc(env.baseURL ?? '—')}</span>`)}
+      ${kv('Projects', env.projects.map(p => `<span class="tag">${esc(p)}</span>`).join(''))}
+      ${kv('Playwright', esc(env.playwright))}
+      ${kv('Node.js', esc(env.node))}
+      ${kv('OS', esc(env.os))}
+      ${kv('Workers', `${esc(env.workers)} (fully parallel)`)}
+      ${kv('Retries', esc(env.retries))}
+      ${kv('CI', env.ci ? 'yes' : 'no (local run)')}
+      ${kv('Git', env.branch ? `<span class="mono">${esc(env.branch)} @ ${esc(env.commit)}</span>${env.uncommittedChanges ? ' · uncommitted changes present' : ''}` : '')}
+    </dl></div></section>`;
 
-  const footer = `<footer>Generated from real Playwright results by <span class="mono">reporters/dashboard/dashboard-reporter.ts</span>
-    ${DATA.playwrightReportHref ? ` · <a href="${esc(DATA.playwrightReportHref)}">Open the Playwright HTML report</a> (traces)` : ''}</footer>`;
+  const footer = `<footer><span>Generated from real Playwright results by <span class="mono">reporters/dashboard/dashboard-reporter.ts</span></span>
+    ${DATA.playwrightReportHref ? `<a href="${esc(DATA.playwrightReportHref)}">Open the Playwright HTML report →</a>` : ''}</footer>`;
 
-  app.innerHTML = header + toc + planHtml + setsHtml + `<h2 id="sec-dashboard" style="margin:28px 0 12px">3. Execution dashboard</h2>` + kpis + charts + insightsHtml + trace + matrix + resultsShell + envHtml + footer;
+  app.innerHTML = `<div class="shell">${sidebar}<main>${hero}${planHtml}${setsHtml}${charts}${insightsHtml}${trace}${matrix}${resultsShell}${envHtml}${footer}</main></div>`;
 
-  // ---------- Filtering ----------
+  // ---------- Behaviour ----------
   const state = { status: 'all', layer: '', project: '', module: '', q: '' };
-  const resultsEl = document.getElementById('results');
+  const listEl = document.getElementById('results-list');
   function renderResults() {
     const q = state.q.toLowerCase();
     const list = tests.filter(t =>
@@ -473,35 +648,66 @@
       (!state.project || t.project === state.project) &&
       (!state.module || t.module === state.module) &&
       (!q || [t.id, t.title, t.requirement, t.module, t.project, ...t.tags].join(' ').toLowerCase().includes(q)));
-    resultsEl.innerHTML = list.length ? list.map(testCard).join('') : '<div class="empty">No tests match the current filters.</div>';
+    listEl.innerHTML = list.length ? list.map(testCard).join('') : '<div class="card empty">No tests match the current filters.</div>';
   }
-  app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+  const statusButtons = app.querySelectorAll('[data-status]');
+  statusButtons.forEach(b => b.addEventListener('click', () => {
     state.status = b.dataset.status;
-    app.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    statusButtons.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     renderResults();
   }));
-  document.getElementById('f-layer').addEventListener('change', e => { state.layer = e.target.value; renderResults(); });
-  document.getElementById('f-project').addEventListener('change', e => { state.project = e.target.value; renderResults(); });
-  document.getElementById('f-module').addEventListener('change', e => { state.module = e.target.value; renderResults(); });
-  document.getElementById('f-q').addEventListener('input', e => { state.q = e.target.value; renderResults(); });
+  const bind = (id, key, ev = 'change') => document.getElementById(id).addEventListener(ev, e => { state[key] = e.target.value; renderResults(); });
+  bind('f-layer', 'layer'); bind('f-project', 'project'); bind('f-module', 'module'); bind('f-q', 'q', 'input');
+
+  // Links into the results: reset filters, open the card and scroll to it.
   app.addEventListener('click', e => {
-    const id = e.target.closest('[data-open]')?.dataset.open;
-    if (!id) return;
-    state.status = 'all'; state.layer = ''; state.project = ''; state.module = ''; state.q = '';
-    app.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.status === 'all')));
-    document.getElementById('f-layer').value = ''; document.getElementById('f-project').value = ''; document.getElementById('f-module').value = ''; document.getElementById('f-q').value = '';
+    const key = e.target.closest('[data-open]')?.dataset.open;
+    if (!key) return;
+    e.preventDefault();
+    Object.assign(state, { status: 'all', layer: '', project: '', module: '', q: '' });
+    statusButtons.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.status === 'all')));
+    ['f-layer', 'f-project', 'f-module', 'f-q'].forEach(id => document.getElementById(id).value = '');
     renderResults();
-    const el = document.getElementById(`t-${id}`);
+    const el = document.getElementById(`t-${key}`);
     if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); }
   });
   app.querySelectorAll('[data-expand]').forEach(b => b.addEventListener('click', () => {
     const mode = b.dataset.expand;
-    app.querySelectorAll('#sec-sets details.set').forEach(d => d.open = mode !== 'none');
-    app.querySelectorAll('#sec-sets details.case').forEach(d => d.open = mode === 'all');
+    app.querySelectorAll('#sets details.set').forEach(d => d.open = mode !== 'none');
+    app.querySelectorAll('#sets details.case').forEach(d => d.open = mode === 'all');
   }));
+  app.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
+    applyTheme(b.dataset.themeSet);
+    app.querySelectorAll('[data-theme-set]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+
+  // Tooltip for every [data-tip] element (bars, stack segments, donut arcs).
+  const tip = document.getElementById('tip');
+  document.addEventListener('mousemove', e => {
+    const target = e.target.closest?.('[data-tip]');
+    if (!target) { tip.classList.remove('on'); return; }
+    tip.textContent = target.getAttribute('data-tip');
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    const y = Math.min(e.clientY + 16, window.innerHeight - tip.offsetHeight - 8);
+    tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+    tip.classList.add('on');
+  });
+
+  // Active section highlight in the sidebar: the last section whose top has passed 30% of the viewport.
+  const navLinks = [...app.querySelectorAll('[data-nav]')];
+  const sections = navLinks.map(a => document.getElementById(a.dataset.nav)).filter(Boolean);
+  const markActive = () => {
+    const line = window.innerHeight * 0.3;
+    let current = sections[0]?.id;
+    for (const sec of sections) if (sec.getBoundingClientRect().top <= line) current = sec.id;
+    navLinks.forEach(a => a.classList.toggle('active', a.dataset.nav === current));
+  };
+  window.addEventListener('scroll', markActive, { passive: true });
+  markActive();
+
   renderResults();
   // Failed tests open by default so the failure reason is visible immediately.
-  resultsEl.querySelectorAll('details[data-status="failed"]').forEach(d => d.open = true);
+  listEl.querySelectorAll('details[data-status="failed"]').forEach(d => d.open = true);
 })();
 </script>
 </body>
