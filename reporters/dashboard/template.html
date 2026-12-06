@@ -108,15 +108,31 @@
   .verdict b { display: block; font-size: 16px; } .verdict span { font-size: 12.5px; color: var(--ink-2); }
 
   /* ============ KPIs ============ */
-  .kpi-row { display: grid; grid-template-columns: minmax(280px, 1.6fr) repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
-  @media (max-width: 1280px) { .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi-row .hero-kpi { grid-column: 1 / -1; } }
-  .kpi { padding: 16px 18px; }
-  .kpi .label { font-size: 12px; color: var(--ink-2); font-weight: 500; display: flex; align-items: center; gap: 6px; }
-  .kpi .value { font-size: 30px; font-weight: 700; margin-top: 4px; line-height: 1.15; }
-  .kpi .note { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
-  .kpi.hero-kpi .value { font-size: 42px; }
-  .kpi-row-2 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
-  @media (max-width: 1400px) { .kpi-row-2 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
+  /* Overview metrics: a results panel, a meters panel and one compact signal strip. */
+  .kpi-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-top: 20px; }
+  @media (max-width: 1100px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .kpi-results, .kpi-meters { padding: 20px 22px; }
+  .kpi-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+  .kpi-head h3 { margin: 0; }
+  .pass-big { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-size: 13px; color: var(--ink-2); line-height: 1.35; }
+  .pass-big b { font-size: 46px; line-height: 1; color: var(--ink); letter-spacing: -.02em; }
+  .kpi-results .stack { height: 12px; margin-top: 16px; }
+  .status-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 24px; margin-top: 16px; }
+  .status-item { display: grid; grid-template-columns: 8px auto 1fr; column-gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .status-item .nm { color: var(--ink-2); } .status-item b { text-align: right; font-size: 15px; }
+  .status-item .faint { grid-column: 2 / -1; font-size: 11.5px; }
+  .status-item.zero { opacity: .55; }
+  .meter { margin-top: 14px; }
+  .meter-top { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+  .meter-top b { color: var(--ink); font-size: 14px; }
+  .meter-track { height: 8px; border-radius: 4px; background: var(--surface-3); margin-top: 6px; overflow: hidden; }
+  .meter-track span { display: block; height: 100%; border-radius: 4px; transform-origin: left; animation: grow .7s cubic-bezier(.2,.7,.2,1) both; }
+  .meter-note { font-size: 11.5px; margin-top: 4px; }
+  .signals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 16px; padding: 0; }
+  @media (max-width: 1100px) { .signals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .signal { display: flex; align-items: center; gap: 10px; padding: 14px 18px; font-size: 12.5px; border-left: 1px solid var(--line); }
+  .signal:first-child { border-left: none; }
+  .signal b { font-size: 17px; white-space: nowrap; } .signal .faint { line-height: 1.3; }
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 
   /* Stacked status bar: 2px surface gap between segments, rounded ends */
@@ -264,7 +280,6 @@
   .ico { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; background: var(--surface-3); color: var(--ink-2); flex: none; }
   .ico.good { background: var(--good-soft); color: var(--good-ink); } .ico.critical { background: var(--critical-soft); color: var(--critical-ink); }
   .ico.warning { background: var(--warning-soft); color: var(--warning-ink); } .ico.info { background: var(--info-soft); color: var(--info-ink); }
-  .kpi-row-2 .kpi .value { font-size: 24px; }
 
   /* SVG charts */
   .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
@@ -290,7 +305,7 @@
   .bar-row .fill, .stack > span { transform-origin: left; animation: grow .7s cubic-bezier(.2,.7,.2,1) both; }
   .chart .bar { transform-box: fill-box; transform-origin: bottom; animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
   #overview, section.block { animation: fade .45s ease both; }
-  .card { transition: box-shadow .15s, border-color .15s; } .card.kpi:hover { border-color: var(--line-strong); }
+  .card { transition: box-shadow .15s, border-color .15s; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
 
   footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
@@ -300,7 +315,7 @@
     .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
     .side nav { grid-auto-flow: column; overflow-x: auto; } .side .group-label, .side .foot .faint { display: none; } .side .foot { margin: 0; }
     main { padding: 20px 16px 48px; }
-    .kpi-row { grid-template-columns: 1fr 1fr; } .kpi-row .hero-kpi { grid-column: 1 / -1; }
+    .status-list { grid-template-columns: 1fr; } .signals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .signal:nth-child(odd) { border-left: none; }
     .hero { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
@@ -442,10 +457,6 @@
   const rulesTable = (rows, current) => `<table><thead><tr><th>Verdict</th><th>When (first match wins)</th></tr></thead><tbody>${rows.map(r =>
     `<tr${r.status === current ? ' style="font-weight:600"' : ''}><td>${badge(r.status, null, true)}</td><td>${esc(r.when)}${r.status === current ? ' <span class="faint">← this run</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
 
-  // KPI tile: [icon, label, value, note, tone (only when the value signals a problem), tooltip]
-  const kpiTile = ([icon, l, v, n, tone, tip]) => `<div class="card kpi"${tip ? ` data-tip="${esc(tip)}"` : ''}>
-      <div class="label"><span class="ico ${tone ?? ''}" aria-hidden="true">${icon}</span>${l}</div>
-      <div class="value">${v}</div><div class="note">${n}</div></div>`;
   const hero = `<section id="overview">
     <div class="hero">
       <div>
@@ -470,40 +481,44 @@
         <div class="card" style="padding:0;overflow:hidden"><div style="padding:14px 18px 6px"><h3>Release readiness</h3><div class="sub">${esc(Q.rules.severity)}</div></div>${rulesTable(Q.rules.release, Q.release.status)}</div>
       </div>
     </details>
-    <div class="kpi-row">
-      <div class="card kpi hero-kpi" data-tip="Pass rate = passed ÷ executed. Flaky tests and known defects are not counted as passed.">
-        <div class="label">Pass rate</div>
-        <div class="value">${M.passRate}%</div>
-        <div class="note">${M.passed} of ${M.executed} executed tests passed first time${M.knownDefects ? ' · known defects count as not passed' : ''}</div>
+    <div class="kpi-grid">
+      <div class="card kpi-results">
+        <div class="kpi-head"><h3>Results</h3><span class="faint">${M.total} executions · ${caseCount} test cases · ${sets.length} sets</span></div>
+        <div class="pass-big" data-tip="Pass rate = passed ÷ executed. Flaky tests and known defects are not counted as passed."><b>${M.passRate}%</b><span>pass rate<br><span class="faint">${M.passed} of ${M.executed} passed first time</span></span></div>
         ${stackBar(allCounts)}
-        <div class="legend">${SHOW.filter(s => allCounts[s]).map(s => `<span><span class="dot" style="background:${toneVar(s)}"></span>${st(s).label} <b>${allCounts[s]}</b></span>`).join('')}</div>
+        <div class="status-list">${[
+          ['passed', M.passed, 'first attempt'],
+          ['failed', M.failed, 'unexpected'],
+          ['known defect', M.knownDefects, M.knownDefects ? `${tests.filter(t => t.status === 'known defect' && isHigh(t)).length} Critical/High open` : 'none open'],
+          ['flaky', M.flaky, 'passed on retry'],
+          ['skipped', M.skipped, 'not executed'],
+          ['blocked', M.blocked, 'interrupted / blocked'],
+          ['pending', M.pending, 'test.fixme'],
+        ].map(([s, n, note]) => `<div class="status-item${n ? '' : ' zero'}"><span class="dot" style="background:${toneVar(s)}"></span><span class="nm">${st(s).label}</span><b>${n}</b><span class="faint">${note}</span></div>`).join('')}</div>
       </div>
-      ${[
-        ['Σ', 'Total tests', M.total, `${caseCount} test cases · ${sets.length} sets`, null, 'Executions in this run: one per test per browser/project'],
-        ['✓', 'Passed', M.passed, `${M.passRate}% of executed`, M.passed ? 'good' : null],
-        ['✕', 'Failed', M.failed, M.failed ? 'unexpected failures' : 'no unexpected failures', M.failed ? 'critical' : null],
-        ['⚑', 'Known defects', M.knownDefects, M.knownDefects ? `${tests.filter(t => t.status === 'known defect' && isHigh(t)).length} Critical/High open` : 'none open', M.knownDefects ? 'critical' : null, 'Reproduced, tracked product defects (test.fail()). They keep the run green but count against release readiness.'],
-        ['↻', 'Flaky', M.flaky, 'passed only on retry', M.flaky ? 'warning' : null],
-      ].map(kpiTile).join('')}
+      <div class="card kpi-meters">
+        <div class="kpi-head"><h3>Quality metrics</h3><span class="faint">hover a bar for its formula</span></div>
+        ${[
+          ['Execution completion', M.completionRate, `${M.executed}/${M.total} executed`, M.completionRate < 100 ? 'info' : 'good', 'Executed ÷ total. Skipped, blocked, pending and not-run tests are not executed.'],
+          ['Requirements coverage', M.requirementsCoverage, `${M.requirements.covered}/${M.requirements.total} covered · ${M.requirements.passing} passing`, reqs.some(r => !['passing', 'flaky'].includes(r.coverage)) ? 'critical' : M.requirements.passing < M.requirements.total ? 'warning' : 'good', 'Requirements in REQUIREMENTS.md with at least one linked test. "Passing" = passed first time on every browser.'],
+          ['Scenario coverage', M.scenarioCoverage, `${M.scenarios.executed}/${M.scenarios.total} test cases`, M.scenarioCoverage < 100 ? 'info' : 'good', 'Planned test cases (test sets) executed at least once in this run'],
+          ['Automation reliability', M.reliability, '1st attempt, no heal / retry', M.reliability < 100 ? 'warning' : 'good', 'Executions that reached their outcome on the first attempt without a self-heal or API retry. Measures the automation, not the product.'],
+          ['Failure rate', M.failureRate, `${M.failed} failed + ${M.knownDefects} known defect${M.knownDefects === 1 ? '' : 's'}`, M.failureRate ? 'critical' : 'good', 'Failure rate = (failed + known defects) ÷ executed. Lower is better.'],
+        ].map(([l, v, note, tone, tip]) => `<div class="meter" data-tip="${esc(tip)}">
+          <div class="meter-top"><span>${l}</span><b>${v}%</b></div>
+          <div class="meter-track"><span style="width:${Math.max(v, v ? 1.5 : 0)}%;background:var(--${tone === 'info' ? 'info' : tone})"></span></div>
+          <div class="faint meter-note">${note}</div></div>`).join('')}
+      </div>
     </div>
-    <div class="kpi-row-2">
-      ${[
-        ['%', 'Failure rate', `${M.failureRate}%`, `${M.failed} failed + ${M.knownDefects} known defect${M.knownDefects === 1 ? '' : 's'}`, M.failureRate ? 'critical' : null, 'Failure rate = (failed + known defects) ÷ executed'],
-        ['▶', 'Execution completion', `${M.completionRate}%`, `${M.executed} of ${M.total} executed`, M.completionRate < 100 ? 'info' : 'good', 'Executed ÷ total. Skipped, blocked, pending and not-run tests are not executed.'],
-        ['◎', 'Requirements coverage', `${M.requirementsCoverage}%`, `${M.requirements.covered}/${M.requirements.total} covered · ${M.requirements.passing} passing`, reqs.some(r => !['passing', 'flaky'].includes(r.coverage)) ? 'critical' : M.requirements.passing < M.requirements.total ? 'warning' : 'good', 'Requirements in REQUIREMENTS.md with at least one linked test. "Passing" = passed first time on every browser; a flaky requirement still passes but is a risk.'],
-        ['⧉', 'Scenario coverage', `${M.scenarioCoverage}%`, `${M.scenarios.executed}/${M.scenarios.total} test cases executed`, M.scenarioCoverage < 100 ? 'info' : 'good', 'Planned test cases (test sets) executed at least once in this run'],
-        ['⏱', 'Total duration', fmtMs(DATA.run.durationMs), `wall clock · ${fmtMs(M.totalTestTimeMs)} test time`, null, 'Wall-clock time of the run; test time is the sum of all test durations (parallel workers overlap)'],
-        ['⌛', 'Average duration', fmtMs(M.avgDurationMs), 'per executed test', null],
-        ['⚙', 'Automation reliability', `${M.reliability}%`, 'outcome on 1st attempt, no heal / retry', M.reliability < 100 ? 'warning' : 'good', 'Executions that reached their outcome on the first attempt without a self-heal or API retry. Measures the automation, not the product.'],
-        ['↻', 'Flaky (history)', histFlakyKeys.size, `tests flaky in the last ${plural(H.length, 'comparable run')}`, histFlakyKeys.size ? 'warning' : null, 'Distinct tests that were flaky at least once in the recorded runs with the same projects'],
-        ['–', 'Skipped', M.skipped, 'not executed', null],
-        ['⊘', 'Blocked', M.blocked, 'interrupted run or blocked dependency', M.blocked ? 'critical' : null],
-        ['…', 'Pending', M.pending, 'test.fixme: not yet automatable', M.pending ? 'info' : null],
-        ['✚', 'Self-heals', M.selfHeals, M.selfHeals ? 'fallback locators used' : 'all primary locators worked', M.selfHeals ? 'warning' : null],
-        ['⇄', 'API retries', M.apiRetries, M.apiRetries ? 'transient errors seen' : 'no transient API errors', M.apiRetries ? 'warning' : null],
-        ['⚠', 'Schema drift', M.schemaDrift, M.schemaDrift ? 'API contract changed' : 'responses match baselines', M.schemaDrift ? 'critical' : null],
-      ].map(kpiTile).join('')}
-    </div></section>`;
+    <div class="card signals">${[
+      ['⏱', fmtMs(DATA.run.durationMs), 'run time', `${fmtMs(M.totalTestTimeMs)} test time (parallel workers overlap)`, null],
+      ['⌛', fmtMs(M.avgDurationMs), 'avg per test', 'Average duration per executed test', null],
+      ['↻', histFlakyKeys.size, 'flaky in history', `Distinct tests flaky at least once in the last ${plural(H.length, 'comparable run')}`, histFlakyKeys.size ? 'warning' : 'good'],
+      ['✚', M.selfHeals, 'self-heals', M.selfHeals ? 'Fallback locators were used' : 'All primary locators worked', M.selfHeals ? 'warning' : 'good'],
+      ['⇄', M.apiRetries, 'API retries', M.apiRetries ? 'Transient API errors were retried' : 'No transient API errors', M.apiRetries ? 'warning' : 'good'],
+      ['⚠', M.schemaDrift, 'schema drift', M.schemaDrift ? 'API contract changed' : 'Responses match the baselines', M.schemaDrift ? 'critical' : 'good'],
+    ].map(([icon, v, l, tip, tone]) => `<div class="signal" data-tip="${esc(tip)}"><span class="ico ${tone ?? ''}" aria-hidden="true">${icon}</span><b>${v}</b><span class="faint">${l}</span></div>`).join('')}</div>
+    </section>`;
 
   // Collapsible card, closed by default: the summary says what is inside so the reader can decide to open it.
   const fold = (title, sub, hint, body, pad = false) => `<details class="card fold">
