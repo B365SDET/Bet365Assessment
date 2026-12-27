@@ -16,4 +16,6 @@
 | API | 4 | 0 | 0 | 0 |
 | E2E | 2 | 0 | 0 | 0 |
 
+![Playwright Chromium report showing four API tests and two E2E tests passing in 2.4 seconds](docs/playwright-results.png)
+
 Run the suite with `npm test` and open the HTML report with `npx playwright show-report`.
