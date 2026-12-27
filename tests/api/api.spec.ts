@@ -1,33 +1,59 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from '@playwright/test';
+import type { ApiResponse, ProductsResponse } from './models/api.models';
 
-// 1.1 FIXME
-test("Status Code 200", async ({request}) => {
-    const response = await request.get("https://automationexercise.com/api/productsList");
+const API_ENDPOINTS = {
+  products: '/api/productsList',
+  brands: '/api/brandsList',
+  userByEmail: '/api/getUserDetailByEmail',
+} as const;
 
-    const { responseCode, products } = await response.json();
+// 1.1 FIXED
+test('GET productsList returns all required categories', async ({ request }) => {
+  const expectedCategories = [
+    'Tops',
+    'Tshirts',
+    'Dress',
+    'Tops & Shirts',
+    'Jeans',
+    'Saree',
+  ];
 
-    expect(responseCode).toBe(200);
-    expect(products.length).toEqual(34);
-    for (let p of products) {
-        const category = p.category;
-        expect(category.category).toBe("Saree");
-    }
-})
+  const response = await request.get(API_ENDPOINTS.products);
+  expect(response.status()).toBe(200);
 
-// 1.2 FIXME
-test("GET requests succeed", async ({ request }) => {
-    let response = await request.get("https://automationexercise.com/api/productsList");
+  const body: ProductsResponse = await response.json();
+  expect(body.responseCode).toBe(200);
+  expect(Array.isArray(body.products)).toBe(true);
 
-    const responseCode = (await response.json()).responseCode;
-    expect(responseCode).toBe(200);
+  const actualCategories = body.products.map(product => product.category.category);
 
-    response = await request.get("https://automationexercise.com/api/brandsList");
+  expect(actualCategories, 'All required product categories should be present')
+    .toEqual(expect.arrayContaining(expectedCategories));
+});
 
-    const responseCode1 = (await response.json()).responseCode;
-    expect(responseCode1).toEqual(200);
+// 1.2 FIXED
+interface EndpointTestCase {
+  endpoint: string;
+  params?: Record<string, string>;
+}
 
-    response = await request.get("https://automationexercise.com/api/getUserDetailByEmail?email=test@test.com");
+const testCases: EndpointTestCase[] = [
+  { endpoint: API_ENDPOINTS.products },
+  { endpoint: API_ENDPOINTS.brands },
+  {
+    endpoint: API_ENDPOINTS.userByEmail,
+    params: { email: 'test@test.com' },
+  },
+];
 
-    const responseCode2 = (await response.json()).responseCode;
-    expect(responseCode2).toEqual(200);
-})
+for (const { endpoint, params } of testCases) {
+  test.describe(`API response status validation for GET ${endpoint}`, () => {
+    test('HTTP status and responseCode are both 200', async ({ request }) => {
+      const response = await request.get(endpoint, { params });
+      expect(response.status()).toBe(200);
+
+      const body: ApiResponse = await response.json();
+      expect(body.responseCode).toBe(200);
+    });
+  });
+}
